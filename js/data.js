@@ -35,19 +35,28 @@
     return fetch(url, { signal: ctl.signal }).finally(() => clearTimeout(t));
   }
 
-  /* 자동 재연결 WebSocket */
+  /* 자동 재연결 WebSocket (opt.onOpen: 연결 시 구독 메시지 전송, opt.binary: 바이너리 JSON, opt.ping: 주기적 핑) */
   class Sock {
-    constructor(url, onMsg, onState) {
-      this.url = url; this.onMsg = onMsg; this.onState = onState || (() => {});
+    constructor(url, onMsg, onState, opt = {}) {
+      this.url = url; this.onMsg = onMsg; this.onState = onState || (() => {}); this.opt = opt;
       this.closed = false; this.retry = 0;
       this._open();
     }
     _open() {
       if (this.closed) return;
       try { this.ws = new WebSocket(this.url); } catch (e) { return this._again(); }
-      this.ws.onopen = () => { this.retry = 0; this.onState('open'); };
-      this.ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch (_) { return; } this.onMsg(m); };
-      this.ws.onclose = () => { this.onState('closed'); this._again(); };
+      if (this.opt.binary) this.ws.binaryType = 'arraybuffer';
+      this.ws.onopen = () => {
+        this.retry = 0; this.onState('open');
+        if (this.opt.onOpen) try { this.opt.onOpen(this.ws); } catch (_) { /* noop */ }
+        if (this.opt.ping) { clearInterval(this.pt); this.pt = setInterval(() => { try { this.ws.send(this.opt.ping); } catch (_) { /* noop */ } }, 50000); }
+      };
+      this.ws.onmessage = (e) => {
+        let m;
+        try { m = JSON.parse(typeof e.data === 'string' ? e.data : new TextDecoder().decode(e.data)); } catch (_) { return; }
+        this.onMsg(m);
+      };
+      this.ws.onclose = () => { clearInterval(this.pt); this.onState('closed'); this._again(); };
       this.ws.onerror = () => { try { this.ws.close(); } catch (_) {} };
     }
     _again() {
@@ -56,7 +65,7 @@
       this.t = setTimeout(() => this._open(), Math.min(15000, 1500 * ++this.retry));
     }
     close() {
-      this.closed = true; clearTimeout(this.t);
+      this.closed = true; clearTimeout(this.t); clearInterval(this.pt);
       if (this.ws) { this.ws.onclose = null; this.ws.onerror = null; try { this.ws.close(); } catch (_) {} }
     }
   }
@@ -140,6 +149,214 @@
         if (starts.length > 120) break;
       }
       return starts.concat(contains).slice(0, 120);
+    }
+  }
+
+
+  /* ---------------- Upbit (원화 마켓) ---------------- */
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const UPBIT_EP = {
+    '1m': ['minutes/1', 1], '3m': ['minutes/3', 1], '5m': ['minutes/5', 1], '15m': ['minutes/15', 1], '30m': ['minutes/30', 1],
+    '1h': ['minutes/60', 1], '2h': ['minutes/60', 2], '4h': ['minutes/240', 1], '6h': ['minutes/60', 6], '12h': ['minutes/240', 3],
+    '1d': ['days', 1], '3d': ['days', 3], '1w': ['weeks', 1], '1M': ['months', 1],
+  };
+  function aggregate(bars, iv, factor) {
+    const out = []; let cur = null;
+    for (const b of bars) {
+      const t = alignTime(b.time, iv);
+      if (!cur || t !== cur.time) { if (cur) out.push(cur); cur = { time: t, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume, n: 1 }; }
+      else { cur.high = Math.max(cur.high, b.high); cur.low = Math.min(cur.low, b.low); cur.close = b.close; cur.volume += b.volume; cur.n++; }
+    }
+    if (cur) out.push(cur);
+    if (out.length > 1 && out[0].n < factor) out.shift(); // 잘린 첫 봉 제거
+    out.forEach((b) => delete b.n);
+    return out;
+  }
+  class UpbitFeed {
+    constructor() {
+      this.name = 'UPBIT'; this.live = true;
+      this.rest = 'https://api.upbit.com/v1';
+      this.wsUrl = 'wss://api.upbit.com/websocket/v1';
+      this._markets = null; this._q = Promise.resolve();
+    }
+    async init() {
+      try {
+        const r = await fetchTimeout(this.rest + '/market/all?isDetails=false', 5000);
+        if (!r.ok) return false;
+        const j = await r.json();
+        if (!Array.isArray(j) || !j.length) return false;
+        this._markets = j; this._set = new Set(j.map((m) => m.market));
+        return true;
+      } catch (_) { return false; }
+    }
+    /* 요청 직렬화 (초당 10회 제한 준수) */
+    _get(url) {
+      const p = this._q.then(async () => {
+        for (let k = 0; k < 4; k++) {
+          const r = await fetchTimeout(url, 10000);
+          if (r.status === 429) { await sleep(400 * (k + 1)); continue; }
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        }
+        throw new Error('요청 한도 초과');
+      });
+      this._q = p.then(() => sleep(110), () => sleep(110));
+      return p;
+    }
+    async getBars(market, ivKey, opt = {}) {
+      const [path, factor] = UPBIT_EP[ivKey] || UPBIT_EP['1h'];
+      const iv = TV.intervalByKey(ivKey);
+      const limit = opt.limit || 1000;
+      let need = Math.min(limit * factor + factor, factor > 1 ? 1200 : 1000);
+      let to = opt.endTime ? opt.endTime + 1 : null;
+      let out = [];
+      while (need > 0) {
+        const cnt = Math.min(200, need);
+        let url = `${this.rest}/candles/${path}?market=${encodeURIComponent(market)}&count=${cnt}`;
+        if (to) url += '&to=' + encodeURIComponent(new Date(Math.floor(to / 1000) * 1000).toISOString().slice(0, 19) + 'Z');
+        const j = await this._get(url);
+        if (!Array.isArray(j) || !j.length) break;
+        const bars = j.map((c) => ({ time: Date.parse(c.candle_date_time_utc + 'Z'), open: +c.opening_price, high: +c.high_price, low: +c.low_price, close: +c.trade_price, volume: +c.candle_acc_trade_volume })).reverse();
+        out = bars.concat(out);
+        need -= j.length;
+        if (j.length < cnt) break;
+        to = bars[0].time;
+      }
+      const seen = new Set();
+      out = out.filter((b) => (seen.has(b.time) ? false : seen.add(b.time))).sort((a, b) => a.time - b.time);
+      return factor > 1 ? aggregate(out, iv, factor) : out;
+    }
+    /* 업비트는 체결(trade) 스트림으로 현재 봉을 실시간 생성 */
+    subscribeBars(market, ivKey, cb, onState) {
+      const iv = TV.intervalByKey(ivKey);
+      let cur = null, closed = false;
+      this.getBars(market, ivKey, { limit: 2 }).then((b) => {
+        if (closed || !b.length) return;
+        const last = b[b.length - 1];
+        if (!cur || cur.time <= last.time) { cur = Object.assign({}, last); cb(Object.assign({}, cur)); }
+      }).catch(() => {});
+      const s = new Sock(this.wsUrl, (m) => {
+        if (m.type !== 'trade' || m.code !== market) return;
+        const p = +m.trade_price, v = +m.trade_volume, t = alignTime(+m.trade_timestamp, iv);
+        if (!cur || t > cur.time) cur = { time: t, open: p, high: p, low: p, close: p, volume: v };
+        else if (t === cur.time) { if (p > cur.high) cur.high = p; if (p < cur.low) cur.low = p; cur.close = p; cur.volume += v; }
+        else return;
+        cb(Object.assign({}, cur));
+      }, onState, { binary: true, ping: 'PING', onOpen: (ws) => ws.send(JSON.stringify([{ ticket: 'tc-' + Math.random().toString(36).slice(2) }, { type: 'trade', codes: [market] }])) });
+      return () => { closed = true; s.close(); };
+    }
+    _tk(m) {
+      return { symbol: m.market || m.code, last: +m.trade_price, open: +m.prev_closing_price, high: +m.high_price, low: +m.low_price, volume: +m.acc_trade_volume_24h, quoteVolume: +m.acc_trade_price_24h };
+    }
+    async getTickers(markets) {
+      markets = markets.filter((m) => !this._set || this._set.has(m));
+      if (!markets.length) return [];
+      const j = await this._get(`${this.rest}/ticker?markets=${encodeURIComponent(markets.join(','))}`);
+      return j.map((m) => this._tk(m));
+    }
+    subscribeTickers(markets, cb) {
+      markets = markets.filter((m) => !this._set || this._set.has(m));
+      if (!markets.length) return () => {};
+      const s = new Sock(this.wsUrl, (m) => { if (m.type === 'ticker') cb(this._tk(m)); }, null,
+        { binary: true, ping: 'PING', onOpen: (ws) => ws.send(JSON.stringify([{ ticket: 'tc-' + Math.random().toString(36).slice(2) }, { type: 'ticker', codes: markets }])) });
+      return () => s.close();
+    }
+    async searchSymbols(q) {
+      const QO = { KRW: 0, USDT: 1, BTC: 2 };
+      if (!this._list) {
+        this._list = (this._markets || []).map((m) => {
+          const [quote, base] = m.market.split('-');
+          return { symbol: m.market, base, quote, kname: m.korean_name, desc: `${m.korean_name} (${m.english_name}) / ${quote}`, ename: m.english_name, type: '크립토' };
+        }).sort((a, b) => (QO[a.quote] ?? 9) - (QO[b.quote] ?? 9));
+      }
+      const raw = (q || '').trim(), Q = raw.toUpperCase().replace(/[\s/:]/g, '');
+      if (!raw) return this._list.filter((s) => s.quote === 'KRW').slice(0, 60);
+      const score = (s) => {
+        if (s.base === Q || s.symbol === Q || s.kname === raw) return 0;
+        if (s.base.startsWith(Q) || s.symbol.startsWith(Q) || s.kname.startsWith(raw) || s.ename.toUpperCase().startsWith(Q)) return 1;
+        if (s.symbol.replace('-', '').includes(Q) || s.kname.includes(raw) || s.ename.toUpperCase().includes(Q)) return 2;
+        return 9;
+      };
+      return this._list.map((s) => [score(s), s]).filter((x) => x[0] < 9).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 100);
+    }
+  }
+
+  /* ---------------- 여러 거래소 통합 피드 ("거래소:심볼") ---------------- */
+  class MultiFeed {
+    constructor(feeds, demo) {
+      this.feeds = feeds;               // { BINANCE: feed, UPBIT: feed }
+      this.demo = demo || null;         // 실시간 연결이 하나도 없을 때만 사용
+      this.live = Object.keys(feeds).length > 0;
+      this.name = this.live ? Object.keys(feeds).join(' · ') : 'DEMO';
+    }
+    normalize(id) {
+      if (!id) return id;
+      if (id.includes(':')) return id;
+      return (/^(KRW|BTC|USDT)-/.test(id) ? 'UPBIT:' : 'BINANCE:') + id;
+    }
+    parse(id) { id = this.normalize(id); const i = id.indexOf(':'); return { ex: id.slice(0, i), s: id.slice(i + 1) }; }
+    short(id) { return this.parse(id).s; }
+    exchangeOf(id) { const { ex } = this.parse(id); return this.feeds[ex] ? ex : 'DEMO'; }
+    _route(id) {
+      const { ex, s } = this.parse(id);
+      if (this.feeds[ex]) return { f: this.feeds[ex], s };
+      if (this.demo) return { f: this.demo, s };
+      throw new Error(`${ex} 거래소에 연결되지 않았습니다`);
+    }
+    precisionFor(id, p) {
+      const { ex, s } = this.parse(id);
+      if (ex === 'UPBIT' && s.startsWith('KRW-')) {
+        p = Math.abs(p);
+        return p >= 1000 ? 0 : p >= 100 ? 1 : p >= 10 ? 2 : p >= 1 ? 3 : p >= 0.1 ? 4 : p >= 0.01 ? 5 : p >= 0.001 ? 6 : 8;
+      }
+      return TV.fmt.precisionFor(p);
+    }
+    quoteOf(id) {
+      const { ex, s } = this.parse(id);
+      if (ex === 'UPBIT' || /^[A-Z]+-/.test(s)) { const [q, b] = s.split('-'); return { base: b, quote: q }; }
+      return splitSymbol(s);
+    }
+    getBars(id, iv, opt) { const r = this._route(id); return r.f.getBars(r.s, iv, opt); }
+    subscribeBars(id, iv, cb, onState) { const r = this._route(id); return r.f.subscribeBars(r.s, iv, cb, onState); }
+    _group(ids) {
+      const g = new Map();
+      ids.forEach((id) => {
+        let r; try { r = this._route(id); } catch (_) { return; }
+        if (!g.has(r.f)) g.set(r.f, { map: {}, list: [] });
+        const e = g.get(r.f); e.map[r.s] = this.normalize(id); e.list.push(r.s);
+      });
+      return g;
+    }
+    async getTickers(ids) {
+      const out = [];
+      await Promise.all([...this._group(ids)].map(async ([f, e]) => {
+        try { (await f.getTickers(e.list)).forEach((t) => { if (e.map[t.symbol]) out.push(Object.assign(t, { symbol: e.map[t.symbol] })); }); } catch (_) { /* 개별 거래소 실패 무시 */ }
+      }));
+      return out;
+    }
+    subscribeTickers(ids, cb) {
+      const subs = [...this._group(ids)].map(([f, e]) => f.subscribeTickers(e.list, (t) => { if (e.map[t.symbol]) cb(Object.assign(t, { symbol: e.map[t.symbol] })); }));
+      return () => subs.forEach((u) => u && u());
+    }
+    async searchSymbols(q, exFilter) {
+      const entries = this.live ? Object.entries(this.feeds) : [['DEMO', this.demo]];
+      const lists = await Promise.all(entries.filter(([ex]) => !exFilter || exFilter === ex).map(async ([ex, f]) => {
+        try {
+          return (await f.searchSymbols(q)).map((s) => {
+            const pre = ex !== 'DEMO' ? ex : /USDT$/.test(s.symbol) ? 'BINANCE' : 'DEMO';
+            return Object.assign({}, s, { id: pre + ':' + s.symbol, short: s.symbol, exchange: ex, base: s.base || splitSymbol(s.symbol).base });
+          });
+        } catch (_) { return []; }
+      }));
+      const raw = (q || '').trim(), Q = raw.toUpperCase().replace(/[\s/:-]/g, '');
+      const score = (s) => {
+        if (!Q) return 0;
+        if (s.base === Q || s.kname === raw) return 0;
+        if (s.short.replace('-', '').startsWith(Q) || (s.base || '').startsWith(Q) || (s.kname || '').startsWith(raw)) return 1;
+        return 2;
+      };
+      if (!Q) { const out = []; const m = Math.max(...lists.map((l) => l.length), 0); for (let i = 0; i < m && out.length < 120; i++) lists.forEach((l) => l[i] && out.push(l[i])); return out; }
+      return lists.flat().map((s, i) => [score(s), i, s]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]).slice(0, 150);
     }
   }
 
@@ -251,5 +468,7 @@
 
   TV.BinanceFeed = BinanceFeed;
   TV.DemoFeed = DemoFeed;
+  TV.UpbitFeed = UpbitFeed;
+  TV.MultiFeed = MultiFeed;
   TV.fetchTimeout = fetchTimeout;
 })();

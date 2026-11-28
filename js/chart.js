@@ -181,7 +181,7 @@
     }
     setData(bars, keepView) {
       this.bars = bars || [];
-      if (this.bars.length) this.precision = TV.fmt.precisionFor(this.bars[this.bars.length - 1].close);
+      if (this.bars.length) this.precision = (this.precisionFn || TV.fmt.precisionFor)(this.bars[this.bars.length - 1].close);
       this._recalc();
       this.loading = false;
       if (!keepView) this.resetView();

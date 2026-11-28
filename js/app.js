@@ -23,16 +23,16 @@
     set(k, v) { try { localStorage.setItem('tc_' + k, JSON.stringify(v)); } catch (_) { /* 용량 초과 등 */ } },
   };
 
-  const DEFAULT_WATCH = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT', 'DOGEUSDT', 'ADAUSDT'];
+  const DEFAULT_WATCH = ['UPBIT:KRW-BTC', 'UPBIT:KRW-ETH', 'UPBIT:KRW-XRP', 'UPBIT:KRW-SOL', 'UPBIT:KRW-DOGE', 'BINANCE:BTCUSDT', 'BINANCE:ETHUSDT', 'BINANCE:SOLUSDT', 'BINANCE:BNBUSDT', 'BINANCE:XRPUSDT'];
   const state = Object.assign({
-    symbol: 'BTCUSDT', interval: '1h', chartType: 'candles', theme: 'dark', indicators: null,
+    symbol: 'UPBIT:KRW-BTC', interval: '1h', chartType: 'candles', theme: 'dark', indicators: null,
     watchlist: DEFAULT_WATCH, alerts: [], settings: {}, sidebar: window.innerWidth > 1100, panel: 'watch',
     favIntervals: ['1m', '5m', '15m', '1h', '4h', '1d', '1w'], toolPick: {},
   }, store.get('state', {}));
   const saveState = () => store.set('state', state);
 
   let feed, chart;
-  const app = { token: 0, unsubBars: null, histLoading: false, histDone: false, tickers: {}, lastPrice: {}, unsubTick: null, wsState: '' };
+  const app = { failed: [], curId: null, token: 0, unsubBars: null, histLoading: false, histDone: false, tickers: {}, lastPrice: {}, unsubTick: null, wsState: '' };
 
   /* ======================= 공통 UI ======================= */
   const overlay = () => $('#overlay-root');
@@ -201,10 +201,11 @@
   function setConn(s) {
     app.wsState = s;
     const el = $('#conn'); if (!el) return;
-    if (!feed.live) { el.className = 'conn demo'; el.innerHTML = '<i></i>데모 데이터'; el.title = '실시간 서버에 연결할 수 없어 시뮬레이션 데이터를 표시합니다'; return; }
+    el.onclick = () => location.reload();
+    if (!feed.live) { el.className = 'conn demo'; el.innerHTML = '<i></i>데모 데이터 · 재연결'; el.title = '실시간 거래소(Binance, Upbit)에 연결할 수 없어 시뮬레이션 데이터를 표시 중입니다. 클릭하면 다시 연결을 시도합니다.'; return; }
     el.className = 'conn ' + (s === 'open' ? 'ok' : 'wait');
-    el.innerHTML = `<i></i>${s === 'open' ? '실시간' : '연결 중…'}`;
-    el.title = feed.name + ' WebSocket';
+    el.innerHTML = `<i></i>${s === 'open' ? '실시간' : '연결 중…'} · ${feed.exchangeOf(state.symbol)}`;
+    el.title = '연결된 거래소: ' + feed.name + (app.failed.length ? '\n연결 실패: ' + app.failed.join(', ') + ' (클릭하여 재시도)' : '');
   }
 
   /* ======================= 드로잉 툴바 ======================= */
@@ -410,23 +411,27 @@
   /* ======================= 심볼 검색 ======================= */
   function openSymbolSearch(initial = '') {
     if (modalStack.length) return;
-    const input = h('input', { class: 'search-input', placeholder: '심볼, 이름 검색 (예: BTC, ETHUSDT)', value: initial });
+    const input = h('input', { class: 'search-input', placeholder: '심볼, 이름 검색 (예: BTC, 비트코인, ETHUSDT)', value: initial });
     const list = h('div', { class: 'sym-list' });
-    const body = h('div', null, h('div', { class: 'search-wrap' }, h('span', { html: I.search }), input), list);
+    let exFilter = null;
+    const exTabs = h('div', { class: 'ex-tabs' });
+    const exList = [[null, '전체'], ...Object.keys(feed.feeds).map((k) => [k, k === 'UPBIT' ? '업비트 (원화)' : k === 'BINANCE' ? '바이낸스' : k])];
+    exList.forEach(([k, label]) => exTabs.append(h('button', { class: 'ex-tab' + (k === exFilter ? ' active' : ''), onclick: (e) => { exFilter = k; exTabs.querySelectorAll('.ex-tab').forEach((b) => b.classList.remove('active')); e.currentTarget.classList.add('active'); search(); input.focus(); } }, label)));
+    const body = h('div', null, h('div', { class: 'search-wrap' }, h('span', { html: I.search }), input), feed.live ? exTabs : null, list);
     const m = modal({ title: '심볼 검색', body, width: 620, cls: 'modal-search' });
     let items = [], sel = 0, seq = 0;
     const render = () => {
       list.innerHTML = '';
       if (!items.length) { list.append(h('div', { class: 'empty' }, '검색 결과가 없습니다')); return; }
       items.forEach((s, i) => {
-        const inWatch = state.watchlist.includes(s.symbol);
+        const inWatch = state.watchlist.includes(s.id);
         const row = h('div', { class: 'sym-row' + (i === sel ? ' sel' : '') },
-          h('span', { class: 'sr-sym' }, s.symbol),
+          h('span', { class: 'sr-sym' }, s.short),
           h('span', { class: 'sr-desc' }, s.desc || ''),
           h('span', { class: 'sr-type' }, s.type || ''),
-          h('span', { class: 'sr-ex' }, feed.name),
-          h('button', { class: 'sr-star' + (inWatch ? ' on' : ''), title: '관심목록', html: I.star, onclick: (e) => { e.stopPropagation(); inWatch ? removeFromWatch(s.symbol) : addToWatch(s.symbol); render(); } }));
-        row.onclick = () => { m.close(); loadChart(s.symbol, state.interval); };
+          h('span', { class: 'sr-ex ex-' + s.exchange }, s.exchange),
+          h('button', { class: 'sr-star' + (inWatch ? ' on' : ''), title: '관심목록', html: I.star, onclick: (e) => { e.stopPropagation(); inWatch ? removeFromWatch(s.id) : addToWatch(s.id); render(); } }));
+        row.onclick = () => { m.close(); loadChart(s.id, state.interval); };
         list.append(row);
       });
       const r = list.children[sel]; r && r.scrollIntoView && r.scrollIntoView({ block: 'nearest' });
@@ -434,7 +439,7 @@
     const search = async () => {
       const my = ++seq;
       list.classList.add('loading');
-      try { const r = await feed.searchSymbols(input.value); if (my !== seq) return; items = r; sel = 0; render(); }
+      try { const r = await feed.searchSymbols(input.value, exFilter); if (my !== seq) return; items = r; sel = 0; render(); }
       catch (e) { list.innerHTML = ''; list.append(h('div', { class: 'empty' }, '심볼 목록을 불러오지 못했습니다')); }
       list.classList.remove('loading');
     };
@@ -444,8 +449,8 @@
       if (e.key === 'ArrowDown') { sel = Math.min(items.length - 1, sel + 1); render(); e.preventDefault(); }
       else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); render(); e.preventDefault(); }
       else if (e.key === 'Enter') {
-        const s = items[sel] || (input.value.trim() ? { symbol: input.value.trim().toUpperCase() } : null);
-        if (s) { m.close(); loadChart(s.symbol, state.interval); }
+        const s = items[sel] || (input.value.trim() ? { id: feed.normalize(input.value.trim().toUpperCase()) } : null);
+        if (s) { m.close(); loadChart(s.id, state.interval); }
       } else if (e.key === 'Escape') m.close();
     };
     input.focus(); input.setSelectionRange(input.value.length, input.value.length);
@@ -550,7 +555,7 @@
     const pi = h('input', { type: 'number', step: 'any', value: +(price || last).toFixed(chart.precision) });
     const note = h('input', { type: 'text', placeholder: '메시지 (선택)' });
     const m = modal({
-      title: `${state.symbol} 가격 알림`, width: 380,
+      title: `${feed.short(state.symbol)} 가격 알림`, width: 380,
       body: h('div', { class: 'form' }, field('조건', h('span', null, '가격이 다음 값을 교차할 때')), field('가격', pi), field('메시지', note),
         h('div', { class: 'hint' }, '알림은 이 브라우저 탭이 열려 있을 때 동작합니다.')),
       footer: [h('button', { class: 'btn', onclick: () => m.close() }, '취소'), h('button', { class: 'btn primary', onclick: () => { const p = +pi.value; if (!isFinite(p) || p <= 0) return; addAlert(p, note.value); m.close(); } }, '만들기')],
@@ -603,14 +608,23 @@
     else if (state.panel === 'alerts') renderAlerts(sb);
     else renderTree(sb);
   }
-  function fmtP(v) { return isFinite(v) ? v.toFixed(TV.fmt.precisionFor(v)) : '—'; }
+  function fmtP(v, sym, ref) {
+    if (!isFinite(v)) return '—';
+    const d = feed.precisionFor(sym, ref != null ? ref : v);
+    return Math.abs(v) >= 1000 ? v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }) : v.toFixed(d);
+  }
+  function symLabel(sym) {
+    const { ex, s } = feed.parse(sym);
+    if (ex === 'UPBIT' && s.includes('-')) { const [q, b] = s.split('-'); return [b, h('small', { class: 'wl-q' }, '/' + q)]; }
+    return [s];
+  }
   function renderWatch(sb) {
     sb.append(h('div', { class: 'sb-head' }, h('span', { class: 'sb-title' }, '관심목록'), h('button', { class: 'icon-btn', title: '심볼 추가', html: I.plus, onclick: () => openSymbolSearch() })));
     const tbl = h('div', { class: 'wl' });
-    tbl.append(h('div', { class: 'wl-row wl-headrow' }, h('span', null, '심볼'), h('span', null, '현재가'), h('span', null, '변동'), h('span', null, '변동%')));
+    tbl.append(h('div', { class: 'wl-row wl-headrow' }, h('span', null, '심볼'), h('span', null, '현재가'), h('span', { class: 'wl-ch' }, '변동'), h('span', null, '변동%')));
     state.watchlist.forEach((sym) => {
       const row = h('div', { class: 'wl-row' + (sym === state.symbol ? ' cur' : ''), 'data-sym': sym, onclick: () => loadChart(sym, state.interval) },
-        h('span', { class: 'wl-sym' }, sym), h('span', { class: 'wl-last' }), h('span', { class: 'wl-ch' }), h('span', { class: 'wl-pct' }),
+        h('span', { class: 'wl-sym', title: sym }, h('i', { class: 'wl-ex ex-' + feed.exchangeOf(sym) }, feed.exchangeOf(sym)[0]), ...symLabel(sym)), h('span', { class: 'wl-last' }), h('span', { class: 'wl-ch' }), h('span', { class: 'wl-pct' }),
         h('button', { class: 'wl-del', title: '제거', html: I.close, onclick: (e) => { e.stopPropagation(); removeFromWatch(sym); } }));
       tbl.append(row);
       updateWatchRow(sym, row);
@@ -624,11 +638,11 @@
     const t = app.tickers[sym]; if (!t) return;
     const ch = t.last - t.open, pct = t.open ? (ch / t.open) * 100 : 0, cls = ch >= 0 ? 'up' : 'down';
     const last = row.querySelector('.wl-last'), prev = +last.dataset.v;
-    last.textContent = fmtP(t.last); last.dataset.v = t.last;
+    last.textContent = fmtP(t.last, sym); last.dataset.v = t.last;
     if (prev && prev !== t.last) { row.classList.remove('flash-up', 'flash-down'); void row.offsetWidth; row.classList.add(t.last > prev ? 'flash-up' : 'flash-down'); }
     const c = row.querySelector('.wl-ch'), p = row.querySelector('.wl-pct');
-    c.textContent = (ch >= 0 ? '+' : '') + fmtP(ch); p.textContent = (ch >= 0 ? '+' : '') + pct.toFixed(2) + '%';
-    c.className = 'wl-ch ' + cls; p.className = 'wl-pct ' + cls;
+    c.textContent = (ch >= 0 ? '+' : '') + fmtP(ch, sym, t.last); p.textContent = (ch >= 0 ? '+' : '') + pct.toFixed(2) + '%';
+    c.className = 'wl-ch ' + cls; p.className = 'wl-pct ' + cls; row.title = `${sym}  ${c.textContent} (${p.textContent})`;
   }
   function updateDetail() {
     const det = $('#sb-detail'); if (!det || !feed) return;
@@ -637,21 +651,21 @@
     const last = bar ? bar.close : t ? t.last : NaN;
     const open = t ? t.open : chart.bars.length ? chart.bars[Math.max(0, chart.bars.length - 25)].open : NaN;
     const ch = last - open, pct = (ch / open) * 100, cls = ch >= 0 ? 'up' : 'down';
-    const sp = TV.splitSymbol(sym);
+    const sp = feed.quoteOf(sym);
     det.innerHTML = '';
     det.append(
-      h('div', { class: 'dt-sym' }, h('b', null, sym), h('span', { class: 'dt-ex' }, feed.name)),
-      h('div', { class: 'dt-desc' }, sp.quote ? `${sp.base} / ${sp.quote}` : chart.description || ''),
-      h('div', { class: 'dt-price' }, h('span', { class: 'dt-last' }, chart.fmtPrice(last)), h('span', { class: 'dt-q' }, sp.quote || ''),
-        h('span', { class: 'dt-ch ' + cls }, `${ch >= 0 ? '+' : ''}${chart.fmtPrice(ch)}  ${ch >= 0 ? '+' : ''}${isFinite(pct) ? pct.toFixed(2) : '0.00'}%`)),
+      h('div', { class: 'dt-sym' }, h('b', null, feed.short(sym)), h('span', { class: 'dt-ex' }, feed.exchangeOf(sym))),
+      h('div', { class: 'dt-desc' }, chart.description || (sp.quote ? `${sp.base} / ${sp.quote}` : '')),
+      h('div', { class: 'dt-price' }, h('span', { class: 'dt-last' }, fmtP(last, sym)), h('span', { class: 'dt-q' }, sp.quote || ''),
+        h('span', { class: 'dt-ch ' + cls }, `${ch >= 0 ? '+' : ''}${fmtP(ch, sym, last)}  ${ch >= 0 ? '+' : ''}${isFinite(pct) ? pct.toFixed(2) : '0.00'}%`)),
       h('div', { class: 'dt-grid' },
-        h('span', null, '24h 고가'), h('b', null, t ? chart.fmtPrice(t.high) : '—'),
-        h('span', null, '24h 저가'), h('b', null, t ? chart.fmtPrice(t.low) : '—'),
+        h('span', null, '24h 고가'), h('b', null, t ? fmtP(t.high, sym) : '—'),
+        h('span', null, '24h 저가'), h('b', null, t ? fmtP(t.low, sym) : '—'),
         h('span', null, '24h 거래량'), h('b', null, t && t.volume ? TV.fmt.volume(t.volume) : '—'),
         h('span', null, '24h 거래대금'), h('b', null, t && t.quoteVolume ? TV.fmt.volume(t.quoteVolume) : '—')),
     );
   }
-  function addToWatch(sym) { if (state.watchlist.includes(sym)) { toast(`${sym}은(는) 이미 관심목록에 있습니다`); return; } state.watchlist.push(sym); saveState(); startTickers(); renderSidebar(); toast(`${sym} 관심목록에 추가`); }
+  function addToWatch(sym) { if (state.watchlist.includes(sym)) { toast(`${feed.short(sym)}은(는) 이미 관심목록에 있습니다`); return; } state.watchlist.push(sym); saveState(); startTickers(); renderSidebar(); toast(`${feed.short(sym)} 관심목록에 추가`); }
   function removeFromWatch(sym) { state.watchlist = state.watchlist.filter((s) => s !== sym); saveState(); startTickers(); renderSidebar(); }
   function startTickers() {
     if (app.unsubTick) app.unsubTick();
@@ -789,27 +803,31 @@
     if (replay.active && !opt.keepView) { pauseReplay(); replay.active = false; $('#replay-bar').hidden = true; $('#replay-btn').classList.remove('active'); }
     const my = ++app.token;
     if (app.unsubBars) { app.unsubBars(); app.unsubBars = null; }
-    const symChanged = symbol !== chart.symbol;
+    symbol = feed.normalize(symbol);
+    const symChanged = symbol !== app.curId;
+    app.curId = symbol;
     state.symbol = symbol; state.interval = ivKey; saveState();
     const iv = TV.intervalByKey(ivKey);
     chart.loading = true;
-    chart.setSymbol({ symbol, exchange: feed.name, intervalKey: ivKey, intervalLabel: iv.label, intervalMs: iv.ms, description: symChanged ? '' : chart.description });
-    if (symChanged) feed.searchSymbols(symbol).then((r) => { const m = r.find((s) => s.symbol === symbol); if (m && my === app.token) { chart.description = m.desc; chart.invalidate(); } }).catch(() => {});
-    $('#sym-label').textContent = symbol;
+    chart.precisionFn = (p) => feed.precisionFor(symbol, p);
+    chart.setSymbol({ symbol: feed.short(symbol), exchange: feed.exchangeOf(symbol), intervalKey: ivKey, intervalLabel: iv.label, intervalMs: iv.ms, description: symChanged ? '' : chart.description });
+    if (symChanged) feed.searchSymbols(feed.short(symbol), feed.parse(symbol).ex).then((r) => { const m = r.find((s) => s.id === symbol); if (m && my === app.token) { chart.description = m.desc; chart.invalidate(); updateDetail(); } }).catch(() => {});
+    $('#sym-label').textContent = feed.short(symbol);
+    $('#sym-label').title = symbol;
     renderTfGroup();
-    if (symChanged) { chart.drawings.load(store.get('drawings_' + symbol, [])); syncAlerts(); }
+    setConn(app.wsState);
+    if (symChanged) { chart.drawings.load(store.get('drawings_' + symbol, null) || store.get('drawings_' + feed.short(symbol), [])); syncAlerts(); }
     app.histDone = false; app.histLoading = false;
     let bars;
     try { bars = await feed.getBars(symbol, ivKey, { limit: 1000 }); }
     catch (e) {
       if (my !== app.token) return;
       chart.loading = false; chart.setData([]);
-      toast(`${symbol} 데이터를 불러오지 못했습니다 (${e.message})`, 'error');
+      toast(`${feed.short(symbol)} 데이터를 불러오지 못했습니다 (${e.message})`, 'error');
       return;
     }
     if (my !== app.token) return;
-    if (!bars.length) toast(`${symbol}: 데이터가 없습니다`, 'error');
-    if (bars.length < 1000) app.histDone = true;
+    if (!bars.length) { toast(`${feed.short(symbol)}: 데이터가 없습니다`, 'error'); app.histDone = true; }
     chart.setData(bars, !!opt.keepView && !symChanged);
     if (bars.length) app.lastPrice[symbol] = bars[bars.length - 1].close;
     updateTitle(); updateDetail(); refreshScaleBtns();
@@ -824,7 +842,7 @@
   }
   function updateTitle() {
     const b = chart.bars[chart.bars.length - 1];
-    document.title = b ? `${state.symbol} ${chart.fmtPrice(b.close)} ▲▼ TradeChart`.replace('▲▼', b.close >= b.open ? '▲' : '▼') : 'TradeChart';
+    document.title = b ? `${feed.short(state.symbol)} ${chart.fmtPrice(b.close)} ▲▼ TradeChart`.replace('▲▼', b.close >= b.open ? '▲' : '▼') : 'TradeChart';
   }
   async function loadMore() {
     if (app.histLoading || app.histDone || replay.active || !chart.bars.length) return;
@@ -834,7 +852,7 @@
       const older = await feed.getBars(state.symbol, state.interval, { endTime: chart.bars[0].time - 1, limit: 1000 });
       if (my !== app.token) return;
       const added = chart.prependBars(older);
-      if (!added || older.length < 1000) app.histDone = true;
+      if (!added) app.histDone = true;
     } catch (_) { app.histDone = true; }
     finally { if (my === app.token) app.histLoading = false; }
   }
@@ -963,7 +981,7 @@
 
     chart.on('toolChanged', refreshDrawbar);
     chart.on('selectionChanged', () => { refreshFloatTb(); if (state.panel === 'tree') renderSidebar(); });
-    chart.on('drawingsChanged', () => { store.set('drawings_' + chart.symbol, chart.drawings.toJSON()); refreshFloatTb(); if (state.panel === 'tree') renderSidebar(); });
+    chart.on('drawingsChanged', () => { if (app.curId) store.set('drawings_' + app.curId, chart.drawings.toJSON()); refreshFloatTb(); if (state.panel === 'tree') renderSidebar(); });
     chart.on('indicatorsChanged', () => { saveIndicators(); if (state.panel === 'tree') renderSidebar(); });
     chart.on('indicatorSettings', openIndicatorSettings);
     chart.on('editText', editText);
@@ -980,10 +998,21 @@
 
     chart.loading = true; chart.invalidate();
     $('#conn').className = 'conn wait'; $('#conn').innerHTML = '<i></i>연결 중…';
-    const bf = new TV.BinanceFeed();
-    const ok = await bf.init();
-    feed = ok ? bf : new TV.DemoFeed();
-    if (!ok) toast('실시간 서버(Binance)에 연결할 수 없어 데모 데이터로 실행합니다', 'info', 6000);
+    const cands = { UPBIT: new TV.UpbitFeed(), BINANCE: new TV.BinanceFeed() };
+    const okMap = {};
+    await Promise.all(Object.entries(cands).map(async ([k, f]) => { okMap[k] = await f.init(); }));
+    const live = {};
+    Object.keys(cands).forEach((k) => { if (okMap[k]) live[k] = cands[k]; else app.failed.push(k); });
+    feed = new TV.MultiFeed(live, Object.keys(live).length ? null : new TV.DemoFeed());
+    if (!feed.live) toast('거래소(Binance, Upbit)에 연결할 수 없어 데모 데이터로 실행합니다. 인터넷 연결을 확인한 뒤 우측 상단 상태 표시를 눌러 재연결하세요.', 'error', 9000);
+    else if (app.failed.length) toast(`${app.failed.join(', ')} 연결 실패 — ${feed.name} 실시간 데이터로 실행합니다`, 'info', 6000);
+    // 저장된 심볼을 "거래소:심볼" 형식으로 변환
+    state.symbol = feed.normalize(state.symbol);
+    state.watchlist = Array.from(new Set(state.watchlist.map((x) => feed.normalize(x))));
+    state.alerts.forEach((a) => (a.symbol = feed.normalize(a.symbol)));
+    if (feed.live && !feed.feeds[feed.parse(state.symbol).ex]) state.symbol = feed.feeds.UPBIT ? 'UPBIT:KRW-BTC' : 'BINANCE:BTCUSDT';
+    if (!feed.live && feed.parse(state.symbol).ex === 'UPBIT') state.symbol = 'BINANCE:BTCUSDT';
+    saveState();
     setConn('');
     window.feed = feed;
     renderSidebar();
