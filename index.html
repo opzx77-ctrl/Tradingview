@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>TradeChart</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232962ff'/%3E%3Cpath d='M7 22l6-7 5 4 7-9' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="theme-dark">
+  <div id="app">
+    <header id="topbar"></header>
+    <div id="body">
+      <nav id="drawbar"></nav>
+      <main id="chart-area">
+        <div id="chart"></div>
+        <div id="float-tb" class="float-tb" hidden></div>
+        <div id="replay-bar" class="replay-bar" hidden></div>
+      </main>
+      <aside id="sidebar"></aside>
+      <nav id="rightstrip"></nav>
+    </div>
+    <footer id="bottombar"></footer>
+  </div>
+  <div id="overlay-root"></div>
+  <div id="toast-root"></div>
+
+  <script src="js/icons.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/indicators.js"></script>
+  <script src="js/drawings.js"></script>
+  <script src="js/chart.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
