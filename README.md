@@ -3,6 +3,10 @@
 설치나 빌드 없이 브라우저에서 바로 실행되는 트레이딩뷰(TradingView) 스타일 차트입니다.
 캔버스 렌더링 엔진, 드로잉(선긋기) 도구, 보조지표를 외부 라이브러리 없이 순수 JavaScript로 구현했습니다.
 
+## 바로 접속
+
+**https://opzx77-ctrl.github.io/Tradingview/** (GitHub Pages)
+
 ## 실행 방법
 
 - **가장 간단한 방법:** `index.html` 파일을 더블클릭해서 크롬/엣지/사파리로 엽니다.
@@ -95,5 +99,11 @@ js/data.js         데이터 피드 (Upbit·Binance REST/WebSocket, 통합 피�
 js/app.js          툴바, 대화상자, 관심목록, 알림, 리플레이, 단축키
 js/icons.js        SVG 아이콘
 ```
+
+## GitHub Pages 배포
+
+저장소 **Settings → Pages → Build and deployment**에서
+Source를 `Deploy from a branch`, Branch를 `ccr-6ed2fa0e-h0vu3h` / `/ (root)`로 지정하고 Save 하면
+1~2분 뒤 위 주소로 공개됩니다. 이후 이 브랜치에 푸시할 때마다 자동으로 다시 배포됩니다.
 
 > 이 프로젝트는 개인 학습/사용 목적의 독립 구현이며 TradingView와 관련이 없습니다.
