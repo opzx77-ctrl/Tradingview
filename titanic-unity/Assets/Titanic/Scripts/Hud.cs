@@ -19,7 +19,7 @@ namespace Titanic
             return new Rect(two ? cx - w - 4 + i * (w + 8) : cx - w / 2, y, w, 48);
         }
 
-        // WebGL(리니어)에서는 IMGUI 색이 화면에 나갈 때 감마 변환을 한 번 더 받으므로 미리 되돌려 둔다
+        // WebGL(리니어)에서는 IMGUI 단색 채움이 화면에 나갈 때 감마 변환을 한 번 더 받으므로 미리 되돌려 둔다
 #if UNITY_WEBGL && !UNITY_EDITOR
         static Color Gc(Color c) => c.linear;
 #else
@@ -30,7 +30,7 @@ namespace Titanic
         {
             st.fontSize = size; st.alignment = a; st.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal; st.wordWrap = wrap;
             if (shadow) { st.normal.textColor = new Color(0, 0, 0, .75f * c.a); GUI.Label(new Rect(r.x + 1, r.y + 1.5f, r.width, r.height), t, st); }
-            st.normal.textColor = Gc(c); GUI.Label(r, t, st);
+            st.normal.textColor = c; GUI.Label(r, t, st);
         }
         bool Btn(Rect r, string t, Color bg, Color fg, int size = 16, bool bold = false, TextAnchor a = TextAnchor.MiddleCenter)
         {
@@ -113,7 +113,7 @@ namespace Titanic
             foreach (var r in data.rooms) if (r.d == d && !string.IsNullOrEmpty(r.key) && r.info >= 0 && r.x1 - r.x0 < 45) Box(r.x0, r.z0, r.x1, r.z1, named, true);
             var V = phys.W; for (int i = 0; i < V.Length; i += 6) if (V[i + 1] < y + .3f && V[i + 4] > y + .4f && V[i + 4] <= y + 1.2f) Box(V[i], V[i + 2], V[i + 3], V[i + 5], low, false); for (int i = 0; i < V.Length; i += 6) if (V[i + 1] < y + 1.1f && V[i + 4] > y + 1.2f) Box(V[i], V[i + 2], V[i + 3], V[i + 5], wall, false);
             var Q = phys.Q; for (int i = 0; i < Q.Length; i += 6) if (Mathf.Min(Q[i + 4], Q[i + 5]) < y + .2f && Mathf.Max(Q[i + 4], Q[i + 5]) > y + .2f) for (float x = Q[i]; x < Q[i + 1]; x += .5f) Box(x, Q[i + 2], x + .12f, Q[i + 3], stair, false);
-            var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp }; for (int i = 0; i < p.Length; i++) p[i] = Gc(p[i]); t.SetPixels32(p); t.Apply(false, true); return t;
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp }; t.SetPixels32(p); t.Apply(false, true); return t;
         }
     }
 }

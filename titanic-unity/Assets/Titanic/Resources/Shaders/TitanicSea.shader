@@ -46,7 +46,7 @@ Shader "Titanic/Sea"
                 }
                 float fm = fbm(q * .55) + .5 * vn(q * 2.6), foam = smoothstep(.62, 1.05, fm * .72 + wk * .62) * saturate(wk * 1.6);
                 c = lerp(c, _THor * .75 + _TSunHue * .35, foam * .85);
-                float gl = _TNight * .02 * (1 - smoothstep(0, 26, az - H)) * step(abs(W.x), 125); c += float3(1, .6, .25) * gl * (.4 + h0 * .8);
+                float gl = _TNight * .02 * (1 - smoothstep(0, 26, az - H)) * (1 - smoothstep(70, 128, abs(W.x))); c += float3(1, .6, .25) * gl * (.4 + h0 * .8);
                 c = lerp(c, skyBase(normalize(float3(V.x, .004, V.z))), smoothstep(700, 2800, D));
                 return float4(c, 1);
             }

@@ -10,7 +10,7 @@ float _TMin, _TNight, _TT;
 UNITY_DECLARE_TEXCUBE(_TitanicEnv);
 sampler2D _MainTex, _BumpMap;
 float4 _BaseCol;
-float _Rough, _Metal, _HasNrm, _Glow, _Port, _UseTint, _Opacity;
+float _Rough, _Metal, _HasNrm, _Glow, _Port, _UseTint, _Opacity, _SunK;
 
 UNITY_INSTANCING_BUFFER_START(TProps)
     UNITY_DEFINE_INSTANCED_PROP(float4, _IBake)
@@ -123,7 +123,7 @@ float3 TShade(tv i, float facing, float4 tex, float shadow)
         float D = a2 / max(1e-6, TPI * pow(nh * nh * (a2 - 1) + 1, 2));
         float G = .5 / max(1e-5, nl * sqrt(a2 + (1 - a2) * nv * nv) + nv * sqrt(a2 + (1 - a2) * nl * nl));
         float3 F = f0 + (1 - f0) * exp2((-5.55473 * vh - 6.98316) * vh);
-        c += _TSunCol * nl * shadow * smoothstep(.04, .3, i.bk.y) * (dif / TPI + F * D * G);
+        c += _TSunCol * nl * shadow * _SunK * smoothstep(.04, .3, i.bk.y) * (dif / TPI + F * D * G);
     }
     return c;
 }

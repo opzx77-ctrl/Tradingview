@@ -68,7 +68,7 @@ namespace Titanic
             if (mode == Mode.Walk)
             {
                 hands.visible = !drone && !act.ext; post.drunk = act.drunk;
-                hands.Tick(eyeM, MX.T(c.x, c.y, c.z) * MX.RY(-act.bodyYaw - Mathf.PI / 2), cam.aspect, act.pose, S, phys.DeckAt(S.y), dt, clock, bob, new Vector2(S.vx, S.vz).magnitude / 2.6f, yaw - lyaw, pitch - lpitch, sh); lyaw = yaw; lpitch = pitch;
+                hands.Tick(eyeM, MX.T(c.x, c.y, c.z) * MX.RY(-act.bodyYaw - Mathf.PI / 2), cam.aspect, act.pose, S, phys.DeckAt(S.y), dt, clock, bob, new Vector2(S.vx, S.vz).magnitude / 2.6f, yaw - lyaw, pitch - lpitch, act.mode == Interact.Mode.Boat ? 1 : outdoors); lyaw = yaw; lpitch = pitch;
             }
         }
 

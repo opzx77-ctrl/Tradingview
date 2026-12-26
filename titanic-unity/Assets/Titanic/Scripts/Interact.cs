@@ -268,7 +268,7 @@ namespace Titanic
                 foreach (var d in davits)
                 {
                     DynDef b = null; foreach (var q in boats) if (q.ex == d.ex && Mathf.Abs(q.x - d.x) < 4.2f) b = q;
-                    var M = At(d.x, d.y, d.z, d.rot) * MX.RX(b == null ? 0 : b.o * b.o * (3 - 2 * b.o) * .75f) * MX.SC(1, 1, .9f); B[d.proto].Add(M, d.b); if (b == null) continue;
+                    float a = b == null ? 0 : b.o * b.o * (3 - 2 * b.o); var M = At(d.x, d.y, d.z, d.rot) * MX.T(0, 0, 1.91f * a) * MX.RX(.55f * a) * MX.SC(1, 1, .9f); B[d.proto].Add(M, d.b); if (b == null) continue;
                     Vector3 h = MX.Mul(M, new Vector3(0, 3.42f, 1.5f)), p = BoatPos(b), e = new Vector3(d.x, p.y + 1.05f * b.sy + phys.Sheer(b.x), p.z), v = e - h; var R = MX.UpTo(v) * MX.SC(.014f, v.magnitude, .014f);
                     rope.Add(MX.T(h.x - .05f, h.y, h.z) * R, d.b); rope.Add(MX.T(h.x + .05f, h.y, h.z) * R, d.b); block.Add(MX.T(e.x, e.y + .12f, e.z), d.b); block.Add(MX.T(h.x, h.y - .12f, h.z), d.b);
                 }

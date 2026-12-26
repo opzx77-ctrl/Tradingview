@@ -11,6 +11,7 @@ Shader "Titanic/Ship"
         _Glow ("Glow mode", Float) = 0
         _Port ("Porthole", Float) = 0
         _UseTint ("Instance tint", Float) = 0
+        _SunK ("Sun factor", Float) = 1
         _Cut ("Cutoff", Float) = 0
         _Cull ("Cull", Float) = 2
     }

@@ -11,6 +11,7 @@ Shader "Titanic/Glass"
         _Glow ("Glow mode", Float) = 0
         _Port ("Porthole", Float) = 0
         _UseTint ("Instance tint", Float) = 0
+        _SunK ("Sun factor", Float) = 1
         _Opacity ("Opacity", Float) = .16
     }
     SubShader
