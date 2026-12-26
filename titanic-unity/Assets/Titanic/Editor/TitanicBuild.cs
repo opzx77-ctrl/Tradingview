@@ -32,6 +32,8 @@ namespace Titanic
             PlayerSettings.WebGL.template = "PROJECT:Titanic"; PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip; PlayerSettings.WebGL.decompressionFallback = true; PlayerSettings.WebGL.dataCaching = true;
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly; PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, ManagedStrippingLevel.Low);
             var so = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]); var p = so.FindProperty("activeInputHandler"); if (p != null && p.intValue == 1) { p.intValue = 0; so.ApplyModifiedProperties(); Debug.LogWarning("입력 방식을 예전 Input Manager로 바꿨습니다. 에디터를 다시 시작해 주세요."); }
+            // 재질을 실행 중에 만들기 때문에 기본값(Strip Unused)이면 빌드에서 인스턴싱 변형이 빠져 손·구명정·난간이 보이지 않는다. 2 = Keep All
+            var gs = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset")[0]); var ins = gs.FindProperty("m_InstancingStripping"); if (ins == null) Debug.LogError("m_InstancingStripping 설정을 찾지 못했습니다."); else if (ins.intValue != 2) { ins.intValue = 2; gs.ApplyModifiedProperties(); }
             if (!File.Exists(Scene)) { var s = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); new GameObject("타이타닉").AddComponent<App>(); EditorSceneManager.SaveScene(s, Scene); }
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Scene, true) }; AssetDatabase.SaveAssets(); Debug.Log("타이타닉 준비 완료. Play를 누르면 승선할 수 있습니다.");
         }

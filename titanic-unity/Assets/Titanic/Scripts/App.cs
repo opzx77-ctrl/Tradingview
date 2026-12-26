@@ -59,7 +59,7 @@ namespace Titanic
                 float t = clock * .035f, a = -.62f + Mathf.Sin(t) * .42f; c = new Vector3(58 + Mathf.Cos(a) * 157.5f, 20 + Mathf.Sin(t * 1.3f) * 7, -Mathf.Sin(a) * 175 - 10); cam.fieldOfView = 44; world.Sail(dt, 0, false);
                 Vector3 p = ShipView.U(c.x, c.y, c.z), q = ShipView.U(22, Screen.height > Screen.width ? 6 : 14, 0); cam.transform.SetPositionAndRotation(p, Quaternion.LookRotation(q - p));
             }
-            else { Look(); if (!UiOpen) Keys(); c = WalkTick(dt); }
+            else { Look(); if (!UiOpen) Keys(); else if (Down(KeyCode.Escape) || Down(KeyCode.M) && ui == Ui.Map) Close(); c = WalkTick(dt); }
             view.Cull(c, false, quality > 0 ? 1 : .7f);
             float y = c.y - 1.2f - phys.Sheer(c.x); int dk = phys.DeckAt(y); bool outside = dk < 4 || Mathf.Abs(c.z) > 14.3f || y > 19, sh = quality > 0 && outside && world.time != 2;
             world.sun.shadows = sh ? LightShadows.Soft : LightShadows.None; world.Tick(dt, clock, ShipView.U(c.x, c.y, c.z), 1 + act.flare * .8f); view.Draw(sh); act.Draw(c, sh);
