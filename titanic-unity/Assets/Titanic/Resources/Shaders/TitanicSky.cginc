@@ -33,7 +33,7 @@ float3 sky(float3 d)
         {
             float2 q = w / (d.y + .35) * 90, g = floor(q); float r = h21(g); float2 o = frac(q) - .5 - (float2(h21(g + 3.1), h21(g + 7.7)) - .5) * .7; float m = pow(h21(g + 1.7), 9) * 2.6 + .35;
             c += _TStar * step(.86, r) * (1 - smoothstep(0, .11, length(o))) * m * (.8 + .2 * sin(_TT * 3 + r * 99)) * lerp(float3(.8, .88, 1), float3(1, .9, .75), h21(g + 5)) * smoothstep(.015, .15, d.y);
-            float mw = fbm(float2(w.x * 2 + w.y * 3, d.y * 4) * 1.4); c += _TStar * float3(.035, .04, .065) * smoothstep(.45, .8, mw);
+            float mw = fbm(float2(w.x * 2 + w.y * 3, d.y * 4) * 1.4); c += _TStar * float3(.035, .04, .065) * smoothstep(.015, .22, d.y) * smoothstep(.45, .8, mw);
         }
     }
     return c;

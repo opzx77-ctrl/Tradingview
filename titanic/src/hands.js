@@ -1,21 +1,26 @@
-// 1인칭 손. 벽에 파묻히지 않도록 눈 쪽으로 축소(K)해서 그린다(화면에 보이는 크기는 같음).
+// 1인칭 손. 모든 계산은 오른손 좌표 행렬(카메라: x 오른쪽, y 위, −z 앞). Unity Hands.cs 와 같은 식.
+// 벽에 파묻히지 않도록 눈 쪽으로 K배 축소해 그린다(보이는 크기는 같음).
 import * as THREE from 'three';
-const K=.45;
+const M4=THREE.Matrix4;export const T=(x,y,z)=>new M4().makeTranslation(x,y,z),RX=a=>new M4().makeRotationX(a),RY=a=>new M4().makeRotationY(a),RZ=a=>new M4().makeRotationZ(a),SC=(x,y=x,z=x)=>new M4().makeScale(x,y,z),mul=(...m)=>m.reduce((a,b)=>a.multiply(b),new M4());
+const K=.45,cl=(v,a,b)=>Math.max(a,Math.min(b,v)),sm=t=>(t=cl(t,0,1),t*t*(3-2*t)),mix=(a,b,t)=>a+(b-a)*t;
+export const DRINK={brandy:{g:'gTumbler',r:.038,c:[.35,.1,.015],h:.035,b:.004-.045+.012,lr:.0325,a:.3,n:'브랜디'},whisky:{g:'gTumbler',r:.038,c:[.55,.22,.03],h:.035,b:-.031,lr:.0325,a:.3,n:'위스키'},champagne:{g:'gFlute',r:.026,c:[.8,.6,.2],h:.115,b:-.036,lr:.0225,a:.2,n:'샴페인'},wine:{g:'gWine',r:.036,c:[.16,.004,.012],h:.05,b:-.029,lr:.032,a:.22,n:'와인'},stout:{g:'gMug',r:.043,c:[.03,.012,.006],h:.12,b:-.05,lr:.037,a:.22,n:'흑맥주'},tea:{g:'gCup',r:.036,c:[.38,.1,.015],h:.03,b:-.008,lr:.034,a:0,n:'홍차'},coffee:{g:'gCup',r:.036,c:[.05,.018,.006],h:.03,b:-.008,lr:.034,a:0,n:'커피'}};
 export class Hands{
- constructor(scene,ship){this.g=new THREE.Group;this.g.matrixAutoUpdate=false;scene.add(this.g);this.bake=new THREE.InstancedBufferAttribute(new Float32Array(4),4);const ti=new THREE.InstancedBufferAttribute(new Float32Array([1,1,1]),3),id=new THREE.InstancedBufferAttribute(new Float32Array(new THREE.Matrix4().elements),16);
-  // 왼손은 x를 뒤집은 별도 지오메트리
-  const flip=g=>{const h=new THREE.BufferGeometry;for(const k in g.attributes)h.setAttribute(k,g.attributes[k]);const p=g.attributes.position.clone(),n=g.attributes.normal.clone();for(let i=0;i<p.count;i++)p.array[i*3]*=-1;for(let i=0;i<n.count;i++)n.array[i*4]*=-1;h.setAttribute('position',p);h.setAttribute('normal',n);const x=Array.from(g.index.array);for(let i=0;i<x.length;i+=3)[x[i+1],x[i+2]]=[x[i+2],x[i+1]];h.setIndex(x);return h};
-  const make=(name,left)=>{const o=new THREE.Group;for(const{g,m}of ship.PG[ship.meta.protoNames.indexOf(name)]){const h=left?flip(g):new THREE.BufferGeometry;if(!left){for(const k in g.attributes)h.setAttribute(k,g.attributes[k]);h.setIndex(g.index)}h.setAttribute('iBake',this.bake);h.setAttribute('iTint',ti);const q=new THREE.InstancedMesh(h,m,1);q.instanceMatrix=id;q.frustumCulled=false;q.receiveShadow=true;o.add(q)}this.g.add(o);return o};
-  this.R=make('handA');this.L=make('handA',1);this.P=make('handB');this.act=9;this.sw=0;this.lag=[0,0];this.b=[0,0,0,0];this.e=new THREE.Euler(0,0,0,'YXZ');this.q=new THREE.Quaternion;this.v=new THREE.Vector3;this.s=new THREE.Vector3}
+ constructor(ship){this.ship=ship;const B=(n,l)=>ship.batch(n,2);this.h={A:B('handA'),B:B('handB'),G:B('handG'),F:B('handF')};this.left={};for(const k in this.h)this.left[k]=this.mirror(this.h[k]);this.obj={};for(const n of['gTumbler','gFlute','gWine','gMug','gCup','liquid','shovel','coalbit'])this.obj[n]=B(n);this.all=[...Object.values(this.h),...Object.values(this.left),...Object.values(this.obj)];for(const b of this.all)for(const o of b.os)o.castShadow=false;
+  this.act=9;this.sw=0;this.lag=[0,0];this.b=[0,0,0,0];this.visible=true;this.pose=null}
+ // 왼손: x를 뒤집은 지오메트리
+ mirror(b){const os=b.os.map(o=>{const g=o.geometry,h=new THREE.BufferGeometry;for(const k in g.attributes)h.setAttribute(k,g.attributes[k]);const p=g.attributes.position.clone(),n=g.attributes.normal.clone();for(let i=0;i<p.count;i++)p.array[i*3]*=-1;for(let i=0;i<n.count;i++)n.array[i*4]*=-1;h.setAttribute('position',p);h.setAttribute('normal',n);const x=Array.from(g.index.array);for(let i=0;i<x.length;i+=3)[x[i+1],x[i+2]]=[x[i+2],x[i+1]];h.setIndex(x);const im=new THREE.InstancedBufferAttribute(new Float32Array(16),16);h.setAttribute('iBake',new THREE.InstancedBufferAttribute(new Uint8Array(4),4,true));const q=new THREE.InstancedMesh(h,o.material,1);q.instanceMatrix=im;q.count=0;q.frustumCulled=false;q.receiveShadow=true;o.parent.add(q);return q});return{os,n:0,begin(){this.n=0},add(M,b){for(const o of os){M.toArray(o.instanceMatrix.array,0);o.geometry.attributes.iBake.array.set(b)}this.n=1},end(){for(const o of os){o.count=this.n;o.visible=this.n>0;o.instanceMatrix.needsUpdate=o.geometry.attributes.iBake.needsUpdate=true}}}}
  use(){this.act=0}
- place(o,x,y,z,rx,ry,rz){o.position.set(x*K,y*K,z*K);o.rotation.set(rx,ry,rz,'YXZ');o.scale.setScalar(K)}
- // st: 걸음 위상, sp: 속도 비율(0~1.6), dy/dp: 이번 프레임 시선 변화, air: 공중
- update(cam,ship,S,dt,t,st,sp,dy,dp,air){this.act+=dt;const k=1-Math.exp(-dt*9);this.sw+=(Math.min(1.5,sp)-this.sw)*k;this.lag[0]+=(Math.max(-.09,Math.min(.09,dy*1.6))-this.lag[0])*k;this.lag[1]+=(Math.max(-.07,Math.min(.07,dp*1.4))-this.lag[1])*k;
-  const b=ship.probe(S.x,S.z,S.y,[0,0,0,0]);for(let i=0;i<4;i++)this.b[i]+=(b[i]-this.b[i])*(1-Math.exp(-dt*6));this.bake.array.set(this.b);this.bake.needsUpdate=true;
-  const w=this.sw,s=Math.sin(st),c=Math.cos(st*2),br=Math.sin(t*1.5)*.004,X=Math.min(.215,.06+.105*cam.aspect),Z=-.4,Y=-.238-.026*Math.max(0,1-w)+br+(air?.02:0),lx=-this.lag[0]*.5,ly=-this.lag[1]*.5;
-  const a=this.act,r=a<.22?a/.22:a<.5?1:a<.85?1-(a-.5)/.35:0,e=r*r*(3-2*r);
-  this.place(this.L,-X+lx+.012*s*w,Y+ly+(-.03*s+.008*c)*w,Z+.05*s*w,.42+.12*s*w,-.13+lx,.5);
-  const px=X+lx+.012*s*w,py=Y+ly+(.03*s+.008*c)*w,pz=Z-.05*s*w;this.R.visible=e<.35;this.P.visible=!this.R.visible;
-  this.place(this.R.visible?this.R:this.P,px+(.075-px)*e*.8,py+(-.115-py)*e,pz-.1*e,.42-.12*s*w*(1-e)-.02*e,.13+lx+.3*e,-.5*(1-e*.7));
-  this.g.matrix.compose(cam.position,cam.quaternion,this.s.set(1,1,1));this.g.matrixWorldNeedsUpdate=true}
+ // 물체 행렬 M(축 +y)의 높이 gy를 쥔 손. r=굵기, spin=축 둘레 회전
+ grip(M,gy,spin,left,r){const fist=r<.022,c=fist?[0,-.028,-.095]:[.004,-.0125-r,-.1235+r];return mul(M,T(0,gy,0),RY(spin),RZ(left?Math.PI/2:-Math.PI/2),T(left?c[0]:-c[0],-c[1],-c[2]))}
+ // eye: 카메라 행렬(위치+시선), body: 몸 기준 행렬. pose: {k:'drink'|'wheel'|'bars'|'shovel', ...}
+ update(eye,body,aspect,S,dt,t,st,sp,dy,dp,air){this.act+=dt;const k=1-Math.exp(-dt*9);this.sw+=(Math.min(1.5,sp)-this.sw)*k;this.lag[0]+=(cl(dy*1.6,-.09,.09)-this.lag[0])*k;this.lag[1]+=(cl(dp*1.4,-.07,.07)-this.lag[1])*k;const q=this.ship.probe(S.x,S.z,S.y,[0,0,0,0]);q[3]*=.72;for(let i=0;i<4;i++)this.b[i]+=(q[i]-this.b[i])*(1-Math.exp(-dt*6));const bk=this.b.map(v=>Math.round(v*255));
+  for(const b of this.all)b.begin();if(this.visible){const p=this.pose,E=mul(eye,SC(K)),w=this.sw,s=Math.sin(st),c=Math.cos(st*2),X=Math.min(.215,.06+.105*aspect),Z=-.4,Y=-.238-.026*Math.max(0,1-w)+Math.sin(t*1.5)*.004+(air?.02:0),lx=-this.lag[0]*.5,ly=-this.lag[1]*.5,eul=(x,y,z,rx,ry,rz)=>mul(T(x,y,z),RY(ry),RX(rx),RZ(rz));
+   const restL=()=>this.left.A.add(mul(E,eul(-X+lx+.012*s*w,Y+ly+(-.03*s+.008*c)*w,Z+.05*s*w,.42+.12*s*w,-.13+lx,.5)),bk);
+   if(p&&(p.k=='wheel'||p.k=='bars')){const r=p.r??.02,mk=(M,l)=>(l?this.left:this.h).F.add(mul(body,this.grip(M,0,(l?1:-1)*(p.spin??0),l,.01)),bk);
+    if(p.k=='wheel'){const g=((p.a+.45)%.9+.9)%.9-.45;this.g0=mix(this.g0??0,g,1-Math.exp(-dt*22));for(const l of[0,1]){const a=(l?-1:1)*p.at+this.g0*(p.g??1);mk(mul(T(p.c[0],p.c[1],p.c[2]),RX(p.tilt||0),RZ(-a),T(0,p.R,0),RZ(l?-Math.PI/2:Math.PI/2)),l)}}
+    else for(const l of[0,1])mk(mul(T(p.c[0]+(l?-1:1)*p.w,p.c[1],p.c[2]),RZ(l?-Math.PI/2:Math.PI/2)),l)}
+   else if(p&&p.k=='shovel'){const u=p.t,dig=sm(u/.3)*(1-sm((u-.34)/.2)),thr=sm((u-.5)/.14)*(1-sm((u-.72)/.25)),lift=sm((u-.3)/.2)*(1-sm((u-.75)/.25));const B=mul(body,SC(K)),M=mul(T(.12+.1*dig-.12*thr,-.29-.12*dig+.07*lift+.05*thr,-.38+.05*dig-.3*thr),RY(-.35*dig+.18*thr),RX(1.2-.3*dig+.2*lift+.1*thr),RZ(.12));this.obj.shovel.add(mul(B,M,RY(Math.PI/2)),bk);if(u>.22&&u<.6)this.obj.coalbit.add(mul(B,M,T(0,-.78,-.02)),bk);this.h.F.add(mul(B,this.grip(M,.18,-1.2,0,.016)),bk);this.left.F.add(mul(B,this.grip(M,-.3,1.4,1,.016)),bk)}
+   else{restL();if(p&&p.k=='drink'){const D=DRINK[p.type],e=sm(p.up),i=sm(p.in),tilt=e*(.75+.55*(1-p.lvl));const M=mul(E,T(mix(Math.min(.17,X*.8),.012,e)+lx,mix(-.155,-.115,e)+ly-(1-i)*.3+(.008*c+.012*s)*w*(1-e),mix(-.4,-.135,e)),RY(.25*(1-e)),RX(tilt),RZ(-.06*(1-e)));this.obj[D.g].add(M,bk);if(p.lvl>.02)this.obj.liquid.add(mul(M,T(0,D.b,0),SC(D.lr,D.h*p.lvl,D.lr)),bk,D.c);this.h.G.add(this.grip(M,D.g=='gTumbler'?-.012:0,-.55-.3*e,0,D.r),bk)}
+   else{const a=this.act,r=a<.22?a/.22:a<.5?1:a<.85?1-(a-.5)/.35:0,e=r*r*(3-2*r),px=X+lx+.012*s*w,py=Y+ly+(.03*s+.008*c)*w,pz=Z-.05*s*w;(e<.35?this.h.A:this.h.B).add(mul(E,eul(px+(.075-px)*e*.8,py+(-.115-py)*e,pz-.1*e,.42-.12*s*w*(1-e)-.02*e,.13+lx+.3*e,-.5*(1-e*.7))),bk)}}}
+  for(const b of this.all)b.end()}
 }

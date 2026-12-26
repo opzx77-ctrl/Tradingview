@@ -8,6 +8,8 @@ const F=(b,a,L,R,C)=>{const pts=[b],dir=[],up=[];let c=0,p=b;for(let i=0;i<3;i++
 const POSE={
  relax:{f:[F([-2.95,.05,-9.1],-5,[4.3,2.5,1.75],[.98,.86,.78,.64],[20,26,16]),F([-.95,.25,-9.6],-1,[4.8,2.9,1.8],[1,.88,.8,.66],[25,31,18]),F([1.05,.12,-9.1],3,[4.4,2.7,1.8],[.95,.83,.76,.62],[30,34,20]),F([2.85,-.15,-8.2],9,[3.4,2,1.6],[.84,.72,.66,.54],[34,34,20])],t:[[-2.1,-.7,-2.2],[-4.3,-1.5,-5.6],[-5,-2.1,-8.6],[-4.75,-2.55,-11]]},
  point:{f:[F([-2.95,.1,-9.1],-2,[4.4,2.6,1.8],[.98,.86,.78,.64],[3,7,4]),F([-.95,.2,-9.5],0,[4.6,2.8,1.8],[1,.9,.82,.68],[58,84,48]),F([1.05,.05,-9],2,[4.2,2.6,1.8],[.95,.85,.78,.64],[62,86,50]),F([2.85,-.2,-8.1],5,[3.3,2,1.6],[.84,.74,.68,.56],[64,84,50])],t:[[-2.1,-.9,-2.2],[-3.7,-2.4,-5.4],[-2.7,-3.5,-8],[-.7,-3.9,-9.4]]}};
+POSE.glass={f:[F([-2.95,.05,-9.1],-3,[4.3,2.5,1.75],[.98,.86,.78,.64],[38,46,30]),F([-.95,.25,-9.6],-1,[4.8,2.9,1.8],[1,.88,.8,.66],[42,48,32]),F([1.05,.12,-9.1],2,[4.4,2.7,1.8],[.95,.83,.76,.62],[44,50,32]),F([2.85,-.15,-8.2],5,[3.4,2,1.6],[.84,.72,.66,.54],[46,50,32])],t:[[-2.1,-1,-2],[-3.4,-3,-2.9],[-3.3,-6.2,-3.3],[-2.6,-8.9,-5]]};
+POSE.fist={f:[F([-2.95,.1,-9.1],-2,[4.2,2.5,1.75],[.98,.86,.78,.64],[62,84,46]),F([-.95,.2,-9.5],0,[4.6,2.8,1.8],[1,.9,.82,.68],[64,86,48]),F([1.05,.05,-9],2,[4.2,2.6,1.8],[.95,.85,.78,.64],[66,86,50]),F([2.85,-.2,-8.1],4,[3.3,2,1.6],[.84,.74,.68,.56],[68,84,50])],t:[[-2.1,-.9,-2.2],[-4,-2.6,-5.2],[-3.4,-4.6,-7.4],[-1.4,-5.3,-8.7]]};
 const tR=[1.45,1.08,.95,.74];
 function field(P){const T=P.t;return p=>{let g=1e9;for(const f of P.f){let d=1e9;for(let i=0;i<3;i++)d=smin(d,cap(p,f.pts[i],f.pts[i+1],f.R[i],f.R[i+1]),.25);d=smin(d,Math.hypot(...sub(p,f.pts[1]))-f.R[1]*1.06,.2);g=smin(g,d,.16)}
  let m=1e9;const W=[[-1.5,0,0],[-.5,.15,0],[.5,.1,0],[1.5,-.1,0]];P.f.forEach((f,i)=>{m=smin(m,cap(p,W[i],f.pts[0],1.35,i==3?.98:1.1),1.1);m=smin(m,Math.hypot(p[0]-f.pts[0][0],p[1]-f.pts[0][1]-.22,p[2]-f.pts[0][2])-.92,.5)});
@@ -20,7 +22,7 @@ function detail(P,p,n){let nail=0,edge=0,red=0,cre=0;const seg=(a,b,u,r)=>{const
  {const a=P.t[2],b=P.t[3],d=nz(sub(b,a)),u=nz([-.75-d[0]*0,.62,.1]),uu=nz(sub(u,d.map(v=>v*dot(u,d))));seg(a,b,uu,tR[3]*1.08)}
  return{nail,edge,red,cre}}
 export function hands(k){
- for(const[name,pose]of[['handA','relax'],['handB','point']])k.proto(name,()=>{const P=POSE[pose],f=field(P),S=.21,X0=-7.2,Y0=-7,Z0=-20.5,NX=62,NY=50,NZ=124,G=new Float32Array(NX*NY*NZ),I=(i,j,q)=>(q*NY+j)*NX+i;
+ for(const[name,pose]of[['handA','relax'],['handB','point'],['handG','glass'],['handF','fist']])k.proto(name,()=>{const P=POSE[pose],f=field(P),S=.21,X0=-7.2,Y0=-7,Z0=-20.5,NX=62,NY=50,NZ=124,G=new Float32Array(NX*NY*NZ),I=(i,j,q)=>(q*NY+j)*NX+i;
   for(let q=0;q<NZ;q++)for(let j=0;j<NY;j++)for(let i=0;i<NX;i++)G[I(i,j,q)]=f([X0+i*S,Y0+j*S,Z0+q*S]);
   const id=new Int32Array(NX*NY*NZ).fill(-1),s=k.sink('skin',0,0);s.ao=[];const grad=p=>{const h=.045;return nz([0,1,2].map(a=>{const u=[...p],v=[...p];u[a]+=h;v[a]-=h;return f(u)-f(v)}))};
   for(let q=0;q<NZ-1;q++)for(let j=0;j<NY-1;j++)for(let i=0;i<NX-1;i++){let c=[0,0,0],n=0;const V=(a,b,d)=>G[I(i+a,j+b,q+d)];for(let e=0;e<12;e++){const ax=e>>2,b=e&1,d=e>>1&1,A=[0,0,0],B=[0,0,0];A[(ax+1)%3]=B[(ax+1)%3]=b;A[(ax+2)%3]=B[(ax+2)%3]=d;B[ax]=1;const u=V(...A),v=V(...B);if(u<0===v<0)continue;const t=u/(u-v);for(let a=0;a<3;a++)c[a]+=A[a]+(B[a]-A[a])*t;n++}if(!n)continue;let p=[X0+(i+c[0]/n)*S,Y0+(j+c[1]/n)*S,Z0+(q+c[2]/n)*S];for(let t=0;t<3;t++){const g=grad(p),d=f(p);p=p.map((v,a)=>v-g[a]*d)}let g=grad(p);const o=detail(P,p,g);

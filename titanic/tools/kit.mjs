@@ -8,7 +8,7 @@ export function H(x,y){const a=Hd(x),w=Hw(x);if(y>=0)return w+(a-w)*ss(y/13);con
 export const sheer=x=>x>40?2.4*((x-40)/94.5)**2:x<-40?1.2*((-x-40)/94.5)**2:0;
 export const CH=12;
 const tc=(t,M)=>rgb(t=='#ffffff'&&M.col?M.col:t);
-const rgb=h=>Array.isArray(h)?h:[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const rgb=h=>Array.isArray(h)?h:h.length==4?[1,2,3].map(i=>parseInt(h[i]+h[i],16)):[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],nz=a=>{const l=Math.hypot(...a)||1;return[a[0]/l,a[1]/l,a[2]/l]};
 export class Kit{
  constructor(){this.meshes=new Map;this.protos=new Map;this.inst=[];this.walls=[];this.ramps=[];this.floors=[];this.areas=DECKS.map(()=>[]);this.holes=DECKS.map(()=>[]);this.lin=DECKS.map(()=>[]);this.lamps=[];this.rooms=[];this.lifts=[];this.acts=[];this.cabs=[];this.cur=null;this.deck=0;this.s=99173}
@@ -34,7 +34,7 @@ export class Kit{
  ball(x,y,z,r,mat,o={}){const m=o.m||6,pr=[];for(let j=0;j<=m;j++){const t=-Math.PI/2+j/m*Math.PI*(o.half?.5:1)+(o.half?Math.PI/2:0);pr.push([Math.max(1e-3,Math.cos(t)*r),Math.sin(t)*r*(o.sy||1)])}this.lathe(x,y,z,pr,mat,o)}
  tube(pts,r,mat,{n=6,tint='#ffffff'}={}){const s=this.sink(mat,pts[0][0],pts[0][1]),T=tc(tint,MATS[mat]),b0=s.p.length/3,m=pts.length;let L=0;for(let j=0;j<m;j++){const d=nz(sub(pts[Math.min(m-1,j+1)],pts[Math.max(0,j-1)])),a=nz(cr(d,Math.abs(d[1])>.9?[1,0,0]:[0,1,0])),b=cr(d,a);if(j)L+=Math.hypot(...sub(pts[j],pts[j-1]));for(let i=0;i<=n;i++){const t=i/n*Math.PI*2,q=[0,1,2].map(k=>a[k]*Math.cos(t)+b[k]*Math.sin(t));this.vert(s,[0,1,2].map(k=>pts[j][k]+q[k]*r),q,[i/n,L],T)}}for(let j=0;j<m-1;j++)for(let i=0;i<n;i++){const a=b0+j*(n+1)+i,b=a+1,c=a+n+1,d=c+1;s.i.push(a,b,d,a,d,c)}}
  proto(name,fn,col=[]){this.cur=new Map;fn(this);this.protos.set(name,{m:this.cur,col});this.cur=null}
- put(name,x,y,z,rot=0,{s=1,tint='#ffffff',ext,col=1,lit}={}){const P=this.protos.get(name);if(!P)throw Error('proto '+name);if(!Array.isArray(s))s=[s,s,s];this.inst.push({name,x,y,z,rot,s,tint:rgb(tint),deck:ext?-1:this.deck,lit});if(col)for(const c of P.col){const C=Math.cos(rot),S=Math.sin(rot);let a=[1e9,1e9,-1e9,-1e9];for(const[X,Z]of[[c[0],c[1]],[c[2],c[1]],[c[0],c[3]],[c[2],c[3]]]){const px=x+(X*C*s[0]+Z*S*s[2]),pz=z+(-X*S*s[0]+Z*C*s[2]);a=[Math.min(a[0],px),Math.min(a[1],pz),Math.max(a[2],px),Math.max(a[3],pz)]}this.col(a[0],y+(c[5]||0)*s[1],a[1],a[2],y+c[4]*s[1],a[3],c[4]>.35?3:1)}}
+ put(name,x,y,z,rot=0,{s=1,tint='#ffffff',ext,col=1,lit,dyn,ex}={}){const P=this.protos.get(name);if(!P)throw Error('proto '+name);if(!Array.isArray(s))s=[s,s,s];this.inst.push({name,x,y,z,rot,s,tint:rgb(tint),deck:ext?-1:this.deck,lit,dyn,ex,d0:this.deck});if(col)for(const c of P.col){const C=Math.cos(rot),S=Math.sin(rot);let a=[1e9,1e9,-1e9,-1e9];for(const[X,Z]of[[c[0],c[1]],[c[2],c[1]],[c[0],c[3]],[c[2],c[3]]]){const px=x+(X*C*s[0]+Z*S*s[2]),pz=z+(-X*S*s[0]+Z*C*s[2]);a=[Math.min(a[0],px),Math.min(a[1],pz),Math.max(a[2],px),Math.max(a[3],pz)]}this.col(a[0],y+(c[5]||0)*s[1],a[1],a[2],y+c[4]*s[1],a[3],c[4]>.35?3:1)}}
  col(x0,y0,z0,x1,y1,z1,f=3){this.walls.push([x0,y0,z0,x1,y1,z1,f])}
  lamp(x,y,z,I=3,fire=0){this.lamps.push([x,y,z,I,fire])}
  area(d,x0,x1,z0,z1,o={}){this.areas[d].push({x0,x1,z0,z1,...o})}
