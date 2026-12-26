@@ -12,8 +12,12 @@ namespace Titanic
         float StickR => 62 * k; Vector2 StickPos => new Vector2(100 * k, 110 * k);
 
         void Scale() { bool p = Screen.height > Screen.width; k = p ? Screen.width / 420f : Mathf.Max(.8f, Screen.height / 720f); W = new Vector2(Screen.width / k, Screen.height / k); }
-        bool OverUi(Vector2 p) { Scale(); return Screen.height - p.y < 66 * k && p.x > Screen.width - (W.x < 640 ? W.x : 340) * k || near != null && ActRect().Contains(new Vector2(p.x / k, (Screen.height - p.y) / k)) || nearLift && ActRect().Contains(new Vector2(p.x / k, (Screen.height - p.y) / k)); }
-        Rect ActRect() => new Rect(W.x / 2 - 130, W.y * .76f, 260, 48);
+        bool OverUi(Vector2 p) { Scale(); return Screen.height - p.y < 66 * k && p.x > Screen.width - (W.x < 640 ? W.x : 340) * k || near != null && ActRect(0).Contains(new Vector2(p.x / k, (Screen.height - p.y) / k)) || near2 != null && ActRect(1).Contains(new Vector2(p.x / k, (Screen.height - p.y) / k)); }
+        Rect ActRect(int i)
+        {
+            bool p = W.x < 640; float w = Mathf.Min(230, (W.x - 28) / 2), cx = touch && !p ? W.x / 2 + 80 : W.x / 2, y = p ? W.y * .7f : W.y - 104; bool two = near != null && near2 != null;
+            return new Rect(two ? cx - w - 4 + i * (w + 8) : cx - w / 2, y, w, 48);
+        }
 
         static void Fill(Rect r, Color c) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = o; }
         void Text(Rect r, string t, int size, Color c, TextAnchor a = TextAnchor.UpperLeft, bool bold = false, bool shadow = false, bool wrap = false)
@@ -45,23 +49,24 @@ namespace Titanic
             bool p = W.x < 640; float x = p ? 20 : Mathf.Max(28, W.x / 2 - 600), y = W.y - (p ? 330 : 350), w = Mathf.Min(560, W.x - 40);
             for (int i = 0; i < 24; i++) Fill(new Rect(0, W.y - 420 + i * 17.5f, W.x, 17.6f), new Color(.03f, .04f, .05f, i / 24f * .82f));
             Text(new Rect(x, y, w, 24), "화이트 스타 라인 · 사우샘프턴 → 뉴욕 · 1912", 15, Gold, TextAnchor.UpperLeft, false, true); Text(new Rect(x, y + 22, w + 300, 110), "타이타닉", p ? 66 : 92, Ink, TextAnchor.UpperLeft, true, true);
-            Text(new Rect(x, y + (p ? 108 : 134), w, 50), "아홉 개 층, 객실 750여 개. 뱃머리에서 보일러실까지 직접 걸어서 둘러보세요.", 16, Ink, TextAnchor.UpperLeft, false, true, true); float by = y + (p ? 162 : 184);
+            Text(new Rect(x, y + (p ? 108 : 134), w, 50), "아홉 개 층, 객실 750여 개. 뱃머리에서 보일러실까지 직접 걸어 다니며 문을 열고, 한잔하고, 배도 운전해 보세요.", 16, Ink, TextAnchor.UpperLeft, false, true, true); float by = y + (p ? 162 : 184);
             if (mode == Mode.Title) for (int i = 0; i < 3; i++) if (Btn(new Rect(x + i * 82, by, 82, 42), i == 2 ? "밤" : TimeSet.All[i].name, i == world.time ? Ink : new Color(0, 0, 0, .5f), i == world.time ? Dark : Ink)) world.Set(i);
             var g = new Rect(x, by + 52, Mathf.Min(320, w), 56); Fill(g, Hex("#3a2422")); Fill(new Rect(g.x, g.y, g.width * progress, g.height), Red);
             if (mode == Mode.Title) { if (Btn(g, "승선하기", Red, Color.white, 20, true)) Board(); } else Text(g, "배를 준비하는 중 " + Mathf.RoundToInt(progress * 100) + "%", 18, Ink, TextAnchor.MiddleCenter, true);
             Text(new Rect(x, by + 116, W.x - x * 2, 40), Help, 13, Hex("#cfc4ae"), TextAnchor.UpperLeft, false, true, true);
         }
-        string Help => touch ? "왼쪽 원으로 걷고, 화면을 끌어 둘러봅니다." : "WASD 걷기 · Shift 달리기 · 마우스 둘러보기 · Space 점프 · E 사용 · M 갑판도 · T 시간대 · F 드론 · H 뱃고동 · Esc 마우스 풀기";
+        string Help => touch ? "왼쪽 원으로 걷고, 화면을 끌어 둘러봅니다." : "WASD 걷기 · Shift 달리기 · E 사용 · R 앉기 · Space 점프 · M 갑판도 · T 시간대 · F 드론 · H 뱃고동 · Esc 마우스 풀기";
 
         void HudUi()
         {
             bool p = W.x < 640; float ty = p ? 66 : 16; Text(new Rect(18, ty, W.x, 20), data.decks[phys.DeckAt(S.y)].n, 14, Gold, TextAnchor.UpperLeft, false, true); Text(new Rect(18, ty + 18, W.x, 40), room == null ? "" : room.name, p ? 21 : 26, Ink, TextAnchor.UpperLeft, true, true);
             float bw = p ? (W.x - 34) / 4 : 74, bx = W.x - 10 - bw * 4 - 18; string[] n = { "갑판도", "시간", "드론", "설정" };
             for (int i = 0; i < 4; i++) if (Btn(new Rect(bx + i * (bw + 6), 12, bw, 44), n[i], i == 2 && drone ? Ink : new Color(.05f, .06f, .07f, .72f), i == 2 && drone ? Dark : Ink, 15)) { if (i == 0) OpenMap(); else if (i == 1) CycleTime(); else if (i == 2) ToggleDrone(); else { ui = Ui.Set; Lock(false); } }
-            if (infoT > 0 && info.Length > 0) { float w = Mathf.Min(430, W.x - 36), h; st.fontSize = 15; st.wordWrap = true; h = st.CalcHeight(new GUIContent(info), w - 28) + 24; var r = new Rect(18, p || touch ? ty + 64 : W.y - h - 22, w, h); Fill(r, new Color(.05f, .06f, .07f, .8f)); Text(new Rect(r.x + 14, r.y + 12, w - 28, h), info, 15, Ink, TextAnchor.UpperLeft, false, false, true); }
+            bool pn = act.Panel(out var pa, out var pb); if (pn && !drone) { float w = Mathf.Min(430, W.x - 32); var r = new Rect((W.x - w) / 2, p ? ty + 64 : 70, w, 66); Fill(r, new Color(.05f, .06f, .07f, .8f)); Text(new Rect(r.x, r.y + 9, w, 26), pa, 18, Ink, TextAnchor.MiddleCenter, true); Text(new Rect(r.x, r.y + 36, w, 22), pb, 13, Hex("#cfc4ae"), TextAnchor.MiddleCenter); }
+            if (infoT > 0 && info.Length > 0 && (!pn || infoLong)) { float w = Mathf.Min(430, W.x - 36), h; st.fontSize = 15; st.wordWrap = true; h = st.CalcHeight(new GUIContent(info), w - 28) + 24; var r = new Rect(18, pn ? (p ? ty + 138 : 146) : ty + 64, w, h); Fill(r, new Color(.05f, .06f, .07f, .8f)); Text(new Rect(r.x + 14, r.y + 12, w - 28, h), info, 15, Ink, TextAnchor.UpperLeft, false, false, true); }
             if (!touch) { Fill(new Rect(W.x / 2 - 2, W.y / 2 - 2, 4, 4), new Color(1, 1, 1, .6f)); if (clock < 40) Text(new Rect(0, W.y - 34, W.x - 18, 20), Help, 13, Ink, TextAnchor.UpperRight, false, true); }
             else { float R = 62; var c = new Vector2(100, W.y - 110); Fill(new Rect(c.x - R, c.y - R, R * 2, R * 2), new Color(.05f, .06f, .07f, .35f)); Fill(new Rect(c.x - 24 + joy.x * 40, c.y - 24 - joy.y * 40, 48, 48), new Color(.95f, .92f, .86f, .65f)); }
-            if ((near != null || nearLift) && !drone && ui == Ui.None && Btn(ActRect(), (nearLift ? "승강기 타기" : near.label) + (touch ? "" : "  [E]"), Ink, Dark, 16, true)) Use();
+            if (!drone && ui == Ui.None) { int fs = p ? 14 : 16; Rect r0 = ActRect(0), r1 = ActRect(1); string l0 = near?.label, l1 = near2?.label; if (l0 != null && Btn(r0, l0 + (touch ? "" : "  [E]"), Ink, Dark, fs, true)) Use(); if (l1 != null && Btn(r1, l1 + (touch ? "" : "  [R]"), new Color(.05f, .06f, .07f, .8f), Ink, fs, true)) Use2(); }
         }
 
         Rect Panel(float w, float h, string title)

@@ -59,7 +59,9 @@ namespace Titanic
     public class InstDef { public int proto, deck, o, n; }
     public class DeckDef { public string n, e; public float y, h; }
     public class RoomDef { public int d, info; public float x0, x1, z0, z1; public string name, key; }
-    public class ActDef { public int d; public float x, z, r; public string label, type; }
+    public class ActDef { public int d; public float x, z, r; public string label, type, extra; public int num; }
+    /// <summary>움직이는 물체. b: 방 쪽(기본) 밝기, c: 복도 쪽 밝기. open/to 문, o/dn 구명정이 밖으로 나온 정도·내려간 정도</summary>
+    public class DynDef { public string kind; public int proto, d, ex; public float x, y, z, rot, sx, sy, sz, open, to, o, dn; public bool busy; public UnityEngine.Vector4 b, c; }
     public class SpotDef { public int d; public string name; public float x, z, yaw; }
 
     public class ShipData
@@ -67,7 +69,7 @@ namespace Titanic
         public byte[] bin;
         public MatDef[] mats; public DeckDef[] decks; public MeshDef[] meshes; public InstDef[] inst;
         public string[] protoNames; public MeshDef[][] protos;
-        public RoomDef[] rooms; public string[] infos; public ActDef[] acts; public SpotDef[] spots;
+        public RoomDef[] rooms; public string[] infos; public ActDef[] acts; public DynDef[] dyn; public SpotDef[] spots;
         public float[] walls, floors, ramps, sheer; public float[][] edge; public float edgeX0, edgeStep;
         public int probeO, probeNx, probeNz; public float probeX0, probeZ0, probeStep;
 
@@ -76,6 +78,8 @@ namespace Titanic
         static Dictionary<string, object> D(object o) => (Dictionary<string, object>)o;
         static List<object> L(object o) => (List<object>)o;
         static int Opt(Dictionary<string, object> d, string k) => d.TryGetValue(k, out var v) && v != null ? (v is bool b ? (b ? 1 : 0) : I(v)) : 0;
+
+        static UnityEngine.Vector4 V4(object o) { var a = L(o); return new UnityEngine.Vector4(F(a[0]), F(a[1]), F(a[2]), F(a[3])) / 255f; }
 
         public float[] Floats(int off, int n) { var a = new float[n]; Buffer.BlockCopy(bin, off, a, 0, n * 4); return a; }
         float[] Table(object o, int k) { var d = D(o); return Floats(I(d["o"]), I(d["n"]) * k); }
@@ -110,7 +114,8 @@ namespace Titanic
             var e = D(r["edge"]); int en = I(e["n"]); edgeX0 = F(e["x0"]); edgeStep = F(e["step"]); edge = L(e["o"]).ConvertAll(o => Floats(I(o), en)).ToArray(); sheer = Floats(I(r["sheer"]), en);
             rooms = L(r["rooms"]).ConvertAll(o => { var a = L(o); return new RoomDef { d = I(a[0]), x0 = F(a[1]), x1 = F(a[2]), z0 = F(a[3]), z1 = F(a[4]), name = (string)a[5], info = I(a[6]), key = (string)a[7] }; }).ToArray();
             infos = L(r["infos"]).ConvertAll(o => (string)o).ToArray();
-            acts = L(r["acts"]).ConvertAll(o => { var a = L(o); return new ActDef { d = I(a[0]), x = F(a[1]), z = F(a[2]), r = F(a[3]), label = (string)a[4], type = (string)a[5] }; }).ToArray();
+            acts = L(r["acts"]).ConvertAll(o => { var a = L(o); return new ActDef { d = I(a[0]), x = F(a[1]), z = F(a[2]), r = F(a[3]), label = (string)a[4], type = (string)a[5], extra = a.Count > 6 ? a[6] as string : null, num = a.Count > 6 && a[6] is double q ? (int)q : 0 }; }).ToArray();
+            dyn = L(r["dyn"]).ConvertAll(o => { var a = L(o); var q = new DynDef { kind = (string)a[0], proto = I(a[1]), d = I(a[2]), x = F(a[3]), y = F(a[4]), z = F(a[5]), rot = F(a[6]), sx = F(a[7]), sy = F(a[8]), sz = F(a[9]), b = V4(a[10]), ex = I(a[11]) }; q.c = a.Count > 12 ? V4(a[12]) : q.b; return q; }).ToArray();
             spots = L(r["spots"]).ConvertAll(o => { var a = L(o); return new SpotDef { d = I(a[0]), name = (string)a[1], x = F(a[2]), z = F(a[3]), yaw = F(a[4]) }; }).ToArray();
             var p = D(r["probe"]); probeO = I(p["o"]); probeNx = I(p["nx"]); probeNz = I(p["nz"]); probeX0 = F(p["x0"]); probeZ0 = F(p["z0"]); probeStep = F(p["step"]);
         }

@@ -32,6 +32,30 @@ namespace Titanic
         {
             int a = (int)(t * SR), n = (int)(len * SR); for (int i = 0; i < n && a + i < d.Length; i++) { float s = i / (float)SR, p = f * s % 1, w = tri ? 1 - 4 * Mathf.Abs(p - .5f) : Mathf.Sin(p * 2 * Mathf.PI), e = Mathf.Min(1, s / .008f) * Mathf.Pow(.005f, s / len); d[a + i] += (w + Mathf.Sin(f * 2.001f * s * 2 * Mathf.PI)) * v * e; }
         }
+        // 잡음 한 번: 주파수 f→f2, Q, 길이, 크기, 시작
+        static readonly Dictionary<string, float[][]> Fx = new Dictionary<string, float[][]>
+        {
+            ["open"] = new[] { new[] { 2600, 1500, 6, .09f, .5f, 0 }, new[] { 700, 1100, 9, .5f, .22f, .08f } }, ["shut"] = new[] { new[] { 900, 600, 9, .35f, .2f, 0 }, new[] { 180, 90, 1, .2f, 1.3f, .42f }, new[] { 2400, 1400, 6, .07f, .5f, .46f } },
+            ["gulp"] = new[] { new[] { 420, 170, 7, .16f, .9f, 0 }, new[] { 420, 170, 7, .16f, .9f, .33f } }, ["scoop"] = new[] { new[] { 1500, 2600, 1, .4f, .8f, .15f } }, ["fire"] = new[] { new[] { 260, 90, .7f, 1.3f, 1.6f, 0 } },
+            ["winch"] = new[] { new[] { 1100, 700, 8, .05f, .35f, 0 }, new[] { 1100, 700, 8, .05f, .35f, .2f }, new[] { 1100, 700, 8, .05f, .35f, .4f }, new[] { 1100, 700, 8, .05f, .35f, .6f }, new[] { 1100, 700, 8, .05f, .35f, .8f }, new[] { 320, 260, 6, 1, .18f, 0 } },
+            ["splash"] = new[] { new[] { 900, 300, .6f, 1.4f, 1.1f, 0 } }, ["bump"] = new[] { new[] { 140, 60, 1, .3f, 1.6f, 0 } }, ["cloth"] = new[] { new[] { 1800, 900, .7f, .35f, .3f, 0 } }, ["creak"] = new[] { new[] { 420, 560, 12, .35f, .3f, 0 } }, ["crash"] = new[] { new[] { 90, 40, .8f, 4.5f, 2.4f, 0 }, new[] { 700, 260, 1.5f, 3.2f, .9f, .1f } },
+        };
+        void Burst(float[] d, float[] p)
+        {
+            int a = (int)(p[5] * SR), n = (int)(p[3] * SR), o = rnd.Next(noise.Length - 1); float x1 = 0, x2 = 0, y1 = 0, y2 = 0, b0 = 0, a1 = 0, a2 = 0, at = Mathf.Min(.03f, p[3] * .2f);
+            for (int i = 0; i < n && a + i < d.Length; i++)
+            {
+                float u = i / (float)n, s = i / (float)SR; if (i % 32 == 0) { float w = 2 * Mathf.PI * p[0] * Mathf.Pow(p[1] / p[0], u) / SR, al = Mathf.Sin(w) / (2 * p[2]), a0 = 1 + al; b0 = al / a0; a1 = -2 * Mathf.Cos(w) / a0; a2 = (1 - al) / a0; }
+                float x = noise[(o + i) % noise.Length], y = b0 * (x - x2) - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; d[a + i] += y * p[4] * (s < at ? s / at : Mathf.Pow(.001f / p[4], (s - at) / Mathf.Max(.001f, p[3] - at)));
+            }
+        }
+        AudioSource motor;
+        /// <summary>자동차 엔진. v: 0~1</summary>
+        public void Motor(bool run, float v)
+        {
+            if (!motor) { if (!run) return; var d = new float[SR * 2]; for (int i = 0; i < d.Length; i++) d[i] = (19f * i / SR % 1 * 2 - 1) * .7f; motor = Loop(Filter(d, 260, .7f, false)); motor.volume = .5f; motor.Play(); }
+            motor.pitch = 1 + v * 1.8f; motor.volume = run && on ? .3f : 0;
+        }
         AudioClip Make(string k)
         {
             if (cache.TryGetValue(k, out var c)) return c; float[] d;
@@ -55,6 +79,9 @@ namespace Titanic
                 for (int i = 0; i < bars; i++) { var C = i < 5 ? new[] { "D3", "FS3", "A3" } : i < 10 ? new[] { "A3", "CS5", "E4" } : new[] { "E3", "G3", "B4" }; Note(d, n[C[0]], (i * 3 + 1) * B, 1, .1f, true); foreach (int b in new[] { 2, 3 }) for (int j = 1; j < 3; j++) Note(d, n[C[j]], (i * 3 + b) * B, .4f, .05f, true); }
                 Reverb(d, .2f);
             }
+            else if (k == "clink") { d = new float[SR]; Note(d, 2900, 0, .5f, .06f, false); Note(d, 4300, 0, .35f, .035f, false); }
+            else if (k == "tele") { d = new float[SR]; for (int i = 0; i < 3; i++) Note(d, 1760, i * .16f, .5f, .12f, false); }
+            else if (Fx.TryGetValue(k, out var L)) { float e = 0; foreach (var q in L) e = Mathf.Max(e, q[5] + q[3]); d = new float[(int)((e + .06f) * SR)]; foreach (var q in L) Burst(d, q); }
             else return null;
             return cache[k] = Clip(k, d);
         }
