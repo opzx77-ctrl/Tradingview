@@ -1,6 +1,6 @@
 // 재질 표. tile: 타일 한 장이 덮는 크기(m). fit: 벽 높이에 텍스처 세로를 맞춤. ext: 항상 보이는 외부 재질.
 const m=(tile,rough=.7,o={})=>({tile:Array.isArray(tile)?tile:[tile,tile],rough,metal:0,...o});
-const col={brass:'#c9974a',gold:'#dba545',copper:'#b96a3d',xbrass:'#b98a45',steel:'#b9bec2'},it='fabric leather gloss xport'.split(' ');
+const col={brass:'#c9974a',gold:'#dba545',copper:'#b96a3d',xbrass:'#b98a45',steel:'#b9bec2'},it='fabric leather gloss xport wool hair'.split(' ');
 export const MATS={
  // 벽 (세로 맞춤 패널)
  oak:m([2.4,2.6],.38,{tex:1,nrm:1,fit:1}), mahog:m([2.4,2.6],.3,{tex:1,nrm:1,fit:1}), walnut:m([2.4,2.6],.32,{tex:1,nrm:1,fit:1}),
@@ -23,6 +23,9 @@ export const MATS={
  brass:m(1,.28,{metal:1}), gold:m(1,.35,{metal:1}), steel:m(1,.3,{metal:1}), copper:m(1,.3,{metal:1}), cast:m(1.5,.5,{tex:'castm',nrm:0,metal:.15,gain:2.1}),
  boiler:m([2,2],.6,{tex:1,nrm:1,metal:.3}), front:m([1,1],.55,{tex:1,nrm:1}), coal:m(1.2,.8,{tex:1,nrm:1}), marble:m(1.6,.2,{tex:1}),
  skin:m([1,1],.48), cloth:m([1,1],.92,{tex:'canvas',nrm:0}),
+ wool:m([1,1],.92,{tex:1}), hair:m([1,1],.55),
+ // 항구
+ brick:m([2,2],.85,{tex:1,nrm:1}), setts:m([2.4,2.4],.8,{tex:1,nrm:1}), conc:m([4,4],.85,{tex:1}), corr:m([2,2],.6,{tex:1,nrm:1}), slate:m([2,2],.7,{tex:1}), psign:m([1,1],.6,{tex:1}), psteel:m(1,.55), psky:m(1,.15,{glow:3,tex:'winl'}),
  glow:m(1,.5,{glow:1}), fire:m(1,.8,{tex:1,glow:2}), glass:m(1,.06,{glass:1}), stained:m([1,1],.3,{tex:1,glow:3}), dome:m([1,1],.3,{tex:1,glow:3,dbl:1}), winl:m([1,1],.3,{tex:1,glow:3}),
  scroll:m([1,1],.4,{tex:1,alpha:1,metal:.5,dbl:1}), leaf:m(1,.6,{tex:1,alpha:1,dbl:1}), ivy:m([1.6,2.6],.6,{tex:1,alpha:1,fit:1,dbl:1}),
  books:m([1,1],.6,{tex:1}), art:m([1,1],.5,{tex:1}), clock:m([1,1],.4,{tex:1}), map:m([1,1],.7,{tex:1}), signs:m([1,1],.5,{tex:1}), pool:m(1.5,.05,{glass:2}), net:m(.5,.9,{tex:1,alpha:1,dbl:1}), keys:m([1,1],.3,{tex:1}),
