@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>타이타닉 3D 승선</title>
+<meta name="claude:search" content="RMS 타이타닉호 전체를 1인칭으로 걸어 다니는 3D 체험. 보트 갑판부터 보일러실까지 9개 층, 대계단·1등 식당·객실·기관실을 구경하고, 층별 갑판도에서 원하는 곳으로 이동한다. 낮·석양·1912년 4월 14일 밤을 고를 수 있다.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script></head>
+<body><canvas id="c"></canvas>
+<div id="fade"></div>
+<section id="title"><div class="in"><p class="line">화이트 스타 라인 · 사우샘프턴 → 뉴욕 · 1912</p><h1>타이타닉</h1><p class="sub">아홉 개 층, 객실 750여 개. 뱃머리에서 보일러실까지 직접 걸어서 둘러보세요.</p>
+<div id="times" class="seg" role="group" aria-label="시간대"><button data-t="day">낮</button><button data-t="dusk" class="on">석양</button><button data-t="night">밤</button></div>
+<button id="go" disabled><span id="gotxt">배를 준비하는 중 0%</span><i id="bar"></i></button><p id="how"></p></div></section>
+<div id="hud" hidden><div id="where"><b id="deck"></b><span id="room"></span></div><div id="info"></div><div id="dot"></div><button id="act" hidden></button>
+<nav id="tools"><button id="bmap" title="갑판도 (M)">갑판도</button><button id="btime" title="시간대 (T)">시간</button><button id="bfly" title="드론 시점 (F)">드론</button><button id="bset" title="설정 (Esc)">설정</button></nav>
+<div id="stick"><i></i></div><p id="keys"></p></div>
+<dialog id="map"><header><div id="tabs"></div><button class="x" aria-label="닫기">닫기</button></header><div class="plan"><canvas id="plan"></canvas></div><p id="tip">도면을 누르면 그 자리로 이동합니다.</p><div id="spots"></div></dialog>
+<dialog id="lift"><header><h2>1등 승강기</h2><button class="x">닫기</button></header><div id="floors"></div></dialog>
+<dialog id="set"><header><h2>설정</h2><button class="x">닫기</button></header><label>마우스 · 터치 감도<input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="1"></label><label>시야각<input id="fov" type="range" min="55" max="95" step="1" value="72"></label><div class="row"><span>화질</span><div class="seg" id="q"><button data-q="0">낮음</button><button data-q="1">보통</button><button data-q="2">높음</button></div></div><div class="row"><span>소리</span><div class="seg" id="snd"><button data-s="1" class="on">켬</button><button data-s="0">끔</button></div></div><p class="help"></p></dialog>
+<script type="module" src="src/main.js"></script></body></html>
