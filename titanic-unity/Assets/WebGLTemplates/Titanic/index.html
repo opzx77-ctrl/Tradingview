@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>{{{ PRODUCT_NAME }}}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>html,body{margin:0;height:100%;background:#0c1014;overflow:hidden;color:#f4ecdb;font:16px/1.6 system-ui,"Noto Sans KR",sans-serif}#c{width:100%;height:100%;display:block;touch-action:none;outline:none}#l{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#0c1014}#l b{font-size:44px}#t{width:min(320px,80vw);height:6px;margin:18px auto 0;background:#3a2422}#p{height:100%;width:0;background:#b3261e}</style></head>
+<body><canvas id="c" tabindex="-1"></canvas><div id="l"><div><b>타이타닉</b><br><span id="m">배를 띄우는 중</span><div id="t"><div id="p"></div></div></div></div>
+<script src="Build/{{{ LOADER_FILENAME }}}"></script>
+<script>
+var mobile=matchMedia("(pointer:coarse)").matches;
+createUnityInstance(document.getElementById("c"),{dataUrl:"Build/{{{ DATA_FILENAME }}}",frameworkUrl:"Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+workerUrl:"Build/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+codeUrl:"Build/{{{ CODE_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+symbolsUrl:"Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+streamingAssetsUrl:"StreamingAssets",companyName:{{{ JSON.stringify(COMPANY_NAME) }}},productName:{{{ JSON.stringify(PRODUCT_NAME) }}},productVersion:{{{ JSON.stringify(PRODUCT_VERSION) }}},devicePixelRatio:Math.min(devicePixelRatio||1,mobile?1.25:2)},
+function(v){document.getElementById("p").style.width=v*100+"%"}).then(function(){document.getElementById("l").remove()}).catch(function(e){document.getElementById("m").textContent="불러오지 못했습니다: "+e});
+</script></body></html>

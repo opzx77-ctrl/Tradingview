@@ -22,6 +22,7 @@ export const MATS={
  wood:m(1.2,.4,{tex:1}), paint:m(1,.5), gloss:m(1,.2), fabric:m(.5,.9,{tex:1}), leather:m(.7,.45,{tex:1,nrm:1}), wicker:m(.3,.7,{tex:1,nrm:1}), linen:m(1,.85,{tex:'canvas'}),
  brass:m(1,.28,{metal:1}), gold:m(1,.35,{metal:1}), steel:m(1,.3,{metal:1}), copper:m(1,.3,{metal:1}), cast:m(1.5,.5,{tex:'castm',nrm:0,metal:.15,gain:2.1}),
  boiler:m([2,2],.6,{tex:1,nrm:1,metal:.3}), front:m([1,1],.55,{tex:1,nrm:1}), coal:m(1.2,.8,{tex:1,nrm:1}), marble:m(1.6,.2,{tex:1}),
+ skin:m([1,1],.48), cloth:m([1,1],.92,{tex:'canvas',nrm:0}),
  glow:m(1,.5,{glow:1}), fire:m(1,.8,{tex:1,glow:2}), glass:m(1,.06,{glass:1}), stained:m([1,1],.3,{tex:1,glow:3}), dome:m([1,1],.3,{tex:1,glow:3,dbl:1}), winl:m([1,1],.3,{tex:1,glow:3}),
  scroll:m([1,1],.4,{tex:1,alpha:1,metal:.5,dbl:1}), leaf:m(1,.6,{tex:1,alpha:1,dbl:1}), ivy:m([1.6,2.6],.6,{tex:1,alpha:1,fit:1,dbl:1}),
  books:m([1,1],.6,{tex:1}), art:m([1,1],.5,{tex:1}), clock:m([1,1],.4,{tex:1}), map:m([1,1],.7,{tex:1}), signs:m([1,1],.5,{tex:1}), pool:m(1.5,.05,{glass:2}), net:m(.5,.9,{tex:1,alpha:1,dbl:1}), keys:m([1,1],.3,{tex:1}),

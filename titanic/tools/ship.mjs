@@ -1,7 +1,7 @@
 // RMS 타이타닉 전 층 배치. 좌표는 kit.mjs 참고. 배치 순서·주요 치수는 1912년 자료 기준, 객실 단위 세부는 단순화.
-import {Kit,DECKS,H,Hd,sheer} from './kit.mjs';import {props} from './props.mjs';import {MATS} from './mats.mjs';
+import {Kit,DECKS,H,Hd,sheer} from './kit.mjs';import {props} from './props.mjs';import {hands} from './hands.mjs';import {MATS} from './mats.mjs';
 export function build(){
-const k=new Kit;props(k);const PI=Math.PI,Q=PI/2,Y=d=>DECKS[d].y,BIG=20,W='xpaint',WH='#f3f1ea';
+const k=new Kit;props(k);hands(k);const PI=Math.PI,Q=PI/2,Y=d=>DECKS[d].y,BIG=20,W='xpaint',WH='#f3f1ea';
 const pick=a=>a[Math.floor(k.rnd()*a.length)],on=(d,f)=>{const o=k.deck;k.deck=d;f();k.deck=o};
 const FAB=['#8a2f33','#2f4a70','#3f6246','#7a5a34','#6b3558','#a08a5a'];
 // ── 창문 ──
