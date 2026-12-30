@@ -1,0 +1,51 @@
+package app.malgeum.core
+
+/** 술 종류. 용량과 도수는 가장 흔한 한 병 기준이다. */
+enum class DrinkType(val label: String, val ml: Int, val abv: Double) {
+    SOJU("소주", 360, 16.0),
+    BEER("맥주", 500, 4.5),
+    WINE("와인", 750, 13.0),
+    MAKGEOLLI("막걸리", 750, 6.0),
+    SPIRIT("양주", 700, 40.0);
+
+    /** 한 병에 든 순수 알코올(g). 알코올의 밀도는 0.7894 g/ml. */
+    val gramsPerBottle: Double get() = ml * abv / 100 * 0.7894
+}
+
+/** 술자리 한 번. [bottles]는 테이블 전체 병 수, 내 몫은 [people]로 나눈다. */
+data class DrinkLog(
+    val id: Long,
+    /** 마지막 잔을 마신 시각(epoch ms) */
+    val at: Long,
+    val bottles: Map<DrinkType, Double>,
+    val people: Int = 1,
+) {
+    val myGrams: Double get() = bottles.entries.sumOf { (t, n) -> t.gramsPerBottle * n } / people
+    fun myBottles(type: DrinkType): Double = (bottles[type] ?: 0.0) / people
+}
+
+enum class Sex(val label: String, val bodyWater: Double) { MALE("남성", 0.68), FEMALE("여성", 0.55) }
+
+data class Profile(
+    val sex: Sex = Sex.MALE,
+    val weightKg: Int = 70,
+    /** 앱을 시작할 때 답한 '마지막으로 마신 때' */
+    val startAt: Long = 0,
+    /** 일주일 평균 술값(원) */
+    val weeklySpend: Int = 50_000,
+    val onboarded: Boolean = false,
+)
+
+data class AppData(val profile: Profile = Profile(), val logs: List<DrinkLog> = emptyList())
+
+const val HOUR = 3_600_000L
+const val DAY = 24 * HOUR
+
+/** 1.0 → "1", 1.5 → "1.5", 0.333 → "0.3" */
+fun Double.short(): String {
+    val r = Math.round(this * 10) / 10.0
+    return if (r == Math.floor(r)) r.toLong().toString() else r.toString()
+}
+
+fun Map<DrinkType, Double>.describe(): String =
+    DrinkType.entries.filter { (this[it] ?: 0.0) > 0 }.joinToString(", ") { "${it.label} ${this[it]!!.short()}병" }

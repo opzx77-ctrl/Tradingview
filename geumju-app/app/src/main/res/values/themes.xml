@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Malgeum" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/night</item>
+    </style>
+    <color name="night">#1B1633</color>
+</resources>
