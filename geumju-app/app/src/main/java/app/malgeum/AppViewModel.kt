@@ -3,17 +3,14 @@ package app.malgeum
 import android.app.Application
 import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import app.malgeum.core.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
 import java.io.File
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Store(File(app.filesDir, "malgeum.json"))
-    private val disk = Dispatchers.IO.limitedParallelism(1)
-
-    var data by mutableStateOf(store.load()); private set
+    // 앞서 맡긴 저장이 끝난 다음에 읽는다.
+    var data by mutableStateOf(runBlocking(diskThread) { store.load() }); private set
     /** 앱을 켤 때마다 한 번 보여주는 이야기. 닫으면 null. */
     var fact by mutableStateOf<Fact?>(FACTS.random())
 
@@ -24,6 +21,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun change(new: AppData) {
         data = new
-        viewModelScope.launch(disk) { store.save(new) }
+        disk.launch { store.save(new) }
+    }
+
+    private companion object {
+        /** 화면이 닫혀도 저장은 끝까지 하도록 앱 전체가 함께 쓰는, 한 번에 하나씩만 도는 작업줄 */
+        val diskThread = Dispatchers.IO.limitedParallelism(1)
+        val disk = CoroutineScope(SupervisorJob() + diskThread)
     }
 }
