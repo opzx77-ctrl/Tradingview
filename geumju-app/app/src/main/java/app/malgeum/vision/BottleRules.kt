@@ -86,10 +86,12 @@ object BottleRules {
 
     fun judge(label: String, shape: Map<String, Float>, color: ColorMix): Verdict = byLabel(label) ?: byLook(shape, color)
 
-    /** 점수 높은 순으로 받아 같은 병을 두 번 잡은 상자를 버린다. */
+    /** 점수 높은 순으로 받아 같은 병을 두 번 잡은 상자와 작은 헛것을 버린다. */
     fun dedupe(boxes: List<Pair<Box, Float>>): List<Box> {
         val kept = mutableListOf<Box>()
-        for ((b, _) in boxes.sortedByDescending { it.second }) {
+        val largest = boxes.maxOfOrNull { it.first.area } ?: 0f
+        // 확신이 낮은데 가장 큰 병의 10분의 1도 안 되면 배경의 불빛 같은 것이다.
+        for ((b, _) in boxes.filterNot { (b, score) -> score < .4f && b.area < largest * .1f }.sortedByDescending { it.second }) {
             if (kept.none { val i = it.overlap(b); i / (it.area + b.area - i) > .45f || i / minOf(it.area, b.area) > .75f }) kept += b
         }
         return kept

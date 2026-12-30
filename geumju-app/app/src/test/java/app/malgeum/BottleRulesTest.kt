@@ -43,4 +43,9 @@ class BottleRulesTest {
         val a = Box(0f, 0f, 10f, 30f)
         assertEquals(listOf(a, Box(20f, 0f, 30f, 30f)), BottleRules.dedupe(listOf(Box(1f, 1f, 10f, 29f) to .4f, a to .9f, Box(20f, 0f, 30f, 30f) to .5f)))
     }
+
+    @Test fun `배경의 작은 헛것은 버리고 멀리 있는 확실한 병은 남긴다`() {
+        val main = Box(0f, 0f, 100f, 300f); val speck = Box(200f, 0f, 220f, 60f); val far = Box(300f, 0f, 320f, 60f)
+        assertEquals(listOf(main, far), BottleRules.dedupe(listOf(main to .39f, speck to .3f, far to .6f)).sortedBy { it.left })
+    }
 }
