@@ -14,10 +14,9 @@ import androidx.compose.ui.unit.dp
 import app.malgeum.core.Profile
 
 @Composable
-fun SettingsScreen(profile: Profile, onProfile: (Profile) -> Unit) {
+fun SettingsScreen(profile: Profile, onBack: () -> Unit, onProfile: (Profile) -> Unit) {
     val context = LocalContext.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        ScreenTitle("설정")
+    Page("설정", onBack) {
         Panel { BodyInputs(profile, onProfile) }
         Spacer(Modifier.height(12.dp))
         Panel {
@@ -41,6 +40,5 @@ fun SettingsScreen(profile: Profile, onProfile: (Profile) -> Unit) {
                 Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = RoundedCornerShape(14.dp),
             ) { Text("1577-0199 전화하기", style = MaterialTheme.typography.labelLarge) }
         }
-        Spacer(Modifier.height(20.dp))
     }
 }

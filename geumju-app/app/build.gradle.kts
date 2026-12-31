@@ -12,8 +12,8 @@ android {
         applicationId = "app.malgeum"
         minSdk = 28 // 병 찾기 라이브러리의 최소 조건 (Android 9)
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // 실제 폰은 ARM만 필요하다. x86_64 에뮬레이터에서 돌릴 때는 -Pemulator 를 붙인다.
         ndk { abiFilters += if (project.hasProperty("emulator")) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") }

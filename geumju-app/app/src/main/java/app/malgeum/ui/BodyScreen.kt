@@ -19,8 +19,7 @@ import app.malgeum.core.*
 fun BodyScreen(data: AppData, now: Long, elapsed: Long) {
     val fast = Alcohol.clearAt(data.logs, data.profile, now, Alcohol.AVERAGE)
     val slow = Alcohol.clearAt(data.logs, data.profile, now, Alcohol.SLOW)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        ScreenTitle("내 몸")
+    Page("내 몸") {
         Panel {
             Text("혈중알코올농도 추정", style = MaterialTheme.typography.titleMedium)
             val a = Alcohol.levelAt(data.logs, data.profile, now, Alcohol.AVERAGE); val b = Alcohol.levelAt(data.logs, data.profile, now, Alcohol.SLOW)
@@ -49,18 +48,25 @@ fun BodyScreen(data: AppData, now: Long, elapsed: Long) {
             Text("몸이 회복되는 순서", style = MaterialTheme.typography.titleLarge)
             Muted("사람마다 차이가 큰 일반적인 흐름이에요.")
             Spacer(Modifier.height(12.dp))
-            RECOVERY.forEach { r ->
+            val stem = MaterialTheme.colorScheme.primary; val dry = MaterialTheme.colorScheme.outline
+            RECOVERY.forEachIndexed { i, r ->
                 val done = elapsed >= r.afterHours * HOUR
-                Row(Modifier.padding(vertical = 8.dp)) {
-                    Box(Modifier.padding(top = 5.dp).size(13.dp).clip(CircleShape).then(if (done) Modifier.background(MaterialTheme.colorScheme.primary) else Modifier.border(2.dp, MaterialTheme.colorScheme.outline, CircleShape)))
-                    Column(Modifier.padding(start = 14.dp).weight(1f)) {
+                Row(Modifier.height(IntrinsicSize.Min)) {
+                    // 지나온 날만큼 줄기가 자라고 잎이 난다.
+                    Canvas(Modifier.width(26.dp).fillMaxHeight()) {
+                        val x = size.width / 2; val y = 11.dp.toPx(); val r1 = 4.5.dp.toPx()
+                        val grown = RECOVERY.getOrNull(i + 1)?.let { elapsed >= it.afterHours * HOUR } ?: false
+                        if (i < RECOVERY.lastIndex) drawLine(if (grown) stem else dry, Offset(x, y), Offset(x, size.height + y), 2.dp.toPx())
+                        if (done) for (s in listOf(-1f, 1f)) drawOval(stem, Offset(if (s < 0) x - r1 * 2.6f else x + r1 * .2f, y - r1 * (if (s < 0) .3f else 1.3f)), androidx.compose.ui.geometry.Size(r1 * 2.4f, r1 * 1.5f))
+                        else { drawCircle(Color.White, r1, Offset(x, y)); drawCircle(dry, r1, Offset(x, y), style = Stroke(2.dp.toPx())) }
+                    }
+                    Column(Modifier.padding(start = 12.dp, bottom = 16.dp).weight(1f)) {
                         Text(r.label + if (done) " 지남" else "", style = MaterialTheme.typography.titleMedium, color = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                         Text(r.text, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
         }
-        Spacer(Modifier.height(20.dp))
     }
 }
 

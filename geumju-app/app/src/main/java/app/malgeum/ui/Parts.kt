@@ -18,11 +18,8 @@ import app.malgeum.core.*
 import java.time.*
 
 @Composable
-fun ScreenTitle(text: String) = Text(text, Modifier.padding(top = 18.dp, bottom = 14.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-
-@Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) { Column(Modifier.padding(18.dp), content = content) }
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) { Column(Modifier.padding(20.dp), content = content) }
 
 @Composable
 fun Muted(text: String, modifier: Modifier = Modifier) =

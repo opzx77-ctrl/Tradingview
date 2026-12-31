@@ -70,10 +70,11 @@ fun LogScreen(data: AppData, now: Long, sample: Pair<Bitmap, List<FoundBottle>>?
         catch (_: android.content.ActivityNotFoundException) { message = "카메라 앱을 열 수 없어요. 앨범에서 골라 주세요." }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        ScreenTitle("마신 술 기록")
+    Page("마신 술") {
         val p = photo
         if (p == null) Panel {
+            CountingBottles()
+            Spacer(Modifier.height(14.dp))
             Text("빈 병을 모아 한 장 찍어 주세요", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(4.dp))
             Muted("몇 병인지, 어떤 술인지 세어 드려요. 병이 겹치지 않고 라벨이 보이면 더 정확해요. 사진은 폰 밖으로 나가지 않아요.")
@@ -99,8 +100,8 @@ fun LogScreen(data: AppData, now: Long, sample: Pair<Bitmap, List<FoundBottle>>?
             DrinkType.entries.forEach { t ->
                 val n = bottles.getValue(t)
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(12.dp).clip(CircleShape).background(t.color))
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    BottlePicture(t.look, Modifier.size(width = 34.dp, height = 52.dp))
+                    Column(Modifier.weight(1f).padding(start = 10.dp)) {
                         Text(t.label, style = MaterialTheme.typography.titleMedium)
                         Text("${t.ml}ml, ${t.abv.short()}도", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -135,7 +136,28 @@ fun LogScreen(data: AppData, now: Long, sample: Pair<Bitmap, List<FoundBottle>>?
             { onSave(DrinkLog(System.currentTimeMillis(), at!!, bottles.filterValues { it > 0 }, people)) },
             Modifier.fillMaxWidth().heightIn(min = 54.dp), enabled = total > 0 && at != null && !busy, shape = RoundedCornerShape(14.dp),
         ) { Text(when { total <= 0 -> "마신 병을 더해 주세요"; at == null -> "마지막 잔 시각을 골라 주세요"; else -> "기록하고 시계 다시 시작" }, style = MaterialTheme.typography.labelLarge) }
-        Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** 찍으면 이렇게 세어 준다는 그림 */
+@Composable
+private fun CountingBottles() {
+    val shelf = MaterialTheme.colorScheme.surfaceVariant
+    val measurer = rememberTextMeasurer()
+    Canvas(Modifier.fillMaxWidth().height(148.dp).clip(RoundedCornerShape(18.dp)).semantics { contentDescription = "병마다 이름을 붙여 세는 그림" }) {
+        drawRect(shelf); drawRect(lerp(shelf, Color(0xFF8A6B4A), .35f), Offset(0f, size.height * .84f), Size(size.width, size.height * .16f))
+        val h = size.height * .62f
+        listOf(DrinkType.SOJU, DrinkType.SOJU, DrinkType.BEER, DrinkType.WINE, DrinkType.MAKGEOLLI).forEachIndexed { i, t ->
+            val x = size.width * (.13f + .185f * i)
+            drawBottle(t.look, x, size.height * .90f, h, body = .9f)
+            val top = size.height * .90f - h * t.look.style.tall
+            val half = h * .27f
+            drawRoundRect(t.color, Offset(x - half, top - 5.dp.toPx()), Size(half * 2, size.height * .92f - top + 5.dp.toPx()), CornerRadius(7.dp.toPx()), Stroke(2.dp.toPx()))
+            val text = measurer.measure(t.label, TextStyle(color = Color.White, fontFamily = Sign, fontSize = 11.sp))
+            val tw = text.size.width + 8.dp.toPx(); val ty = (top - 5.dp.toPx() - text.size.height * .5f).coerceAtLeast(2.dp.toPx())
+            drawRoundRect(t.color, Offset(x - tw / 2, ty), Size(tw, text.size.height + 3.dp.toPx()), CornerRadius(6.dp.toPx()))
+            drawText(text, topLeft = Offset(x - text.size.width / 2, ty + 1.5.dp.toPx()))
+        }
     }
 }
 

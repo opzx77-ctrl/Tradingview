@@ -31,7 +31,9 @@ class Store(private val file: File) {
                 put("sex", d.profile.sex.name); put("weightKg", d.profile.weightKg)
                 put("startAt", d.profile.startAt); put("weeklySpend", d.profile.weeklySpend)
                 put("onboarded", d.profile.onboarded)
+                put("bottle", d.profile.bottle.style.name); put("glass", d.profile.bottle.glass.name)
             })
+            put("learned", JSONArray(d.learned.toList()))
             put("logs", JSONArray().apply {
                 d.logs.forEach { l ->
                     put(JSONObject().apply {
@@ -46,11 +48,14 @@ class Store(private val file: File) {
             val o = JSONObject(text)
             val p = o.getJSONObject("profile")
             val a = o.getJSONArray("logs")
+            val style = BottleStyle.entries.firstOrNull { it.name == p.optString("bottle") } ?: BottleStyle.SOJU
+            val learned = o.optJSONArray("learned") ?: JSONArray()
             return AppData(
                 Profile(
                     sex = Sex.entries.firstOrNull { it.name == p.optString("sex") } ?: Sex.MALE,
                     weightKg = p.optInt("weightKg", 70), startAt = p.optLong("startAt"),
                     weeklySpend = p.optInt("weeklySpend", 50_000), onboarded = p.optBoolean("onboarded"),
+                    bottle = BottleLook(style, Glass.entries.firstOrNull { it.name == p.optString("glass") } ?: style.glass),
                 ),
                 (0 until a.length()).map { i ->
                     val l = a.getJSONObject(i)
@@ -59,6 +64,7 @@ class Store(private val file: File) {
                         DrinkType.entries.filter { b.has(it.name) }.associateWith { b.getDouble(it.name) },
                         l.optInt("people", 1).coerceAtLeast(1))
                 },
+                (0 until learned.length()).map { learned.getString(it) }.toSet(),
             )
         }
     }

@@ -1,7 +1,6 @@
 package app.malgeum.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
@@ -15,64 +14,87 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import app.malgeum.R
 import app.malgeum.core.*
 import kotlinx.coroutines.delay
 
 enum class Tab(val label: String, val icon: Int) {
     VIEW("풍경", R.drawable.ic_view), DAYS("달력", R.drawable.ic_calendar),
-    LOG("마신 술", R.drawable.ic_camera), BODY("내 몸", R.drawable.ic_body), SETTINGS("설정", R.drawable.ic_settings)
+    LOG("마신 술", R.drawable.ic_camera), BODY("내 몸", R.drawable.ic_body), LEARN("공부", R.drawable.ic_book)
 }
+
+private const val SETTINGS = "settings"
+private const val BOTTLE = "bottle"
 
 @Composable
 fun App(
-    data: AppData, fact: Fact?,
-    onProfile: (Profile) -> Unit, onAdd: (DrinkLog) -> Unit, onRemove: (Long) -> Unit,
+    data: AppData, fact: Lesson?,
+    onProfile: (Profile) -> Unit, onAdd: (DrinkLog) -> Unit, onRemove: (Long) -> Unit, onLearn: (Lesson) -> Unit,
     onNextFact: () -> Unit, onCloseFact: () -> Unit,
-    clock: () -> Long = System::currentTimeMillis, firstTab: Tab = Tab.VIEW, moving: Boolean = true,
+    clock: () -> Long = System::currentTimeMillis, firstTab: Tab = Tab.VIEW, firstOver: String? = null, moving: Boolean = true,
 ) {
     var now by remember { mutableLongStateOf(clock()) }
     if (moving) LaunchedEffect(Unit) { while (true) { now = clock(); delay(1000 - now % 1000) } }
     var tab by rememberSaveable { mutableStateOf(firstTab) }
+    /** 탭 위에 덮는 화면: 설정, 병 고르기, 또는 공부의 id */
+    var over by rememberSaveable { mutableStateOf(firstOver) }
 
     if (!data.profile.onboarded) {
-        StatusBar(lightText = true)
+        StatusBarInk(light = true)
         Onboarding(now, moving) { onProfile(it) }
         return
     }
-    BackHandler(tab != Tab.VIEW && fact == null) { tab = Tab.VIEW }
-
     val elapsed = (now - Streak.startOf(data)).coerceAtLeast(0)
-    val scene = remember(elapsed / 60_000) { sceneFor(elapsed) }
-    val background = MaterialTheme.colorScheme.background
-    StatusBar(lightText = if (tab == Tab.VIEW) scene.ink == Color.White || fact != null else background.luminance() < .5f)
+    val level = Alcohol.levelAt(data.logs, data.profile, now, Alcohol.SLOW)
+    val scene = remember(elapsed / 60_000, level > 0) {
+        // 병 속 술이 다 빠지기 전에는 싹이 트지 않는다.
+        sceneFor(elapsed).let { if (level > 0) it.copy(growth = 0f) else it }
+    }
+    val birds = data.learned.size
+    val liquid = (level / .15).toFloat().coerceIn(0f, 1f)
+    BackHandler(tab != Tab.VIEW && fact == null && over == null) { tab = Tab.VIEW }
+    BackHandler(over != null) { over = null }
 
-    Box(Modifier.fillMaxSize().background(background)) {
-        if (tab == Tab.VIEW) HomeScreen(data, now, elapsed, scene, moving, onFact = onNextFact)
-        else Column(Modifier.fillMaxSize().statusBarsPadding().padding(bottom = 76.dp).navigationBarsPadding().imePadding()) {
-            when (tab) {
-                Tab.DAYS -> DaysScreen(data, now, onRemove)
-                Tab.LOG -> LogScreen(data, now) { onAdd(it); tab = Tab.VIEW }
-                Tab.BODY -> BodyScreen(data, now, elapsed)
-                else -> SettingsScreen(data.profile, onProfile)
+    CompositionLocalProvider(LocalScenery provides Scenery(scene, data.profile.bottle, liquid, birds)) {
+        val lesson = Lesson.byId(over)
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+            when {
+                lesson != null -> {
+                    StatusBarInk(light = false)
+                    LessonScreen(lesson, lesson.id in data.learned, onDone = { if (lesson.id !in data.learned) tab = Tab.VIEW; onLearn(lesson) }, onClose = { over = null })
+                }
+                over == BOTTLE -> {
+                    StatusBarInk(light = inkOn(scene.skyMid) == Color.White)
+                    BottleScreen(data.profile.bottle, scene, birds, liquid, moving, { onProfile(data.profile.copy(bottle = it)) }) { over = null }
+                }
+                over == SETTINGS -> Box(Modifier.navigationBarsPadding()) { SettingsScreen(data.profile, { over = null }, onProfile) }
+                else -> {
+                    if (tab == Tab.VIEW) {
+                        StatusBarInk(light = scene.ink == Color.White || fact != null)
+                        HomeScreen(data, now, elapsed, level, moving, onBottle = { over = BOTTLE }, onSettings = { over = SETTINGS })
+                    } else Box(Modifier.fillMaxSize().navigationBarsPadding().padding(bottom = 76.dp).imePadding()) {
+                        // 탭마다 스크롤 위치를 따로 둔다.
+                        key(tab) {
+                            when (tab) {
+                                Tab.DAYS -> DaysScreen(data, now, onRemove)
+                                Tab.LOG -> LogScreen(data, now) { onAdd(it); tab = Tab.VIEW }
+                                Tab.BODY -> BodyScreen(data, now, elapsed)
+                                else -> LearnScreen(data.learned) { over = it.id }
+                            }
+                        }
+                    }
+                    NavBar(tab, scene, Modifier.align(Alignment.BottomCenter)) { tab = it }
+                    if (fact != null) FactCard(fact, onNextFact, onStudy = { onCloseFact(); over = fact.id }, onClose = onCloseFact)
+                }
             }
         }
-        NavBar(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
-        if (fact != null) FactCard(fact, onNextFact, onCloseFact)
     }
 }
 
 @Composable
-private fun StatusBar(lightText: Boolean) {
-    val window = LocalActivity.current?.window ?: return
-    SideEffect { WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !lightText }
-}
-
-@Composable
-private fun NavBar(current: Tab, modifier: Modifier, onPick: (Tab) -> Unit) {
+private fun NavBar(current: Tab, scene: Scene, modifier: Modifier, onPick: (Tab) -> Unit) {
     val onView = current == Tab.VIEW
-    val back = if (onView) Color(0xE6101C1E) else MaterialTheme.colorScheme.surface
+    val back = if (onView) scene.panel else MaterialTheme.colorScheme.surface
     val ink = if (onView) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier.fillMaxWidth().background(back).navigationBarsPadding().height(76.dp).selectableGroup(),
@@ -80,7 +102,7 @@ private fun NavBar(current: Tab, modifier: Modifier, onPick: (Tab) -> Unit) {
     ) {
         Tab.entries.forEach { t ->
             val on = t == current
-            val tint = when { t == Tab.LOG -> if (onView) Color.White else MaterialTheme.colorScheme.onPrimary; on && !onView -> MaterialTheme.colorScheme.primary; on -> Color(0xFF8FF0BF); else -> ink.copy(alpha = .82f) }
+            val tint = when { t == Tab.LOG -> if (onView) Color.White else MaterialTheme.colorScheme.onPrimary; on && !onView -> MaterialTheme.colorScheme.primary; on -> Color(0xFFFFD98A); else -> ink.copy(alpha = .82f) }
             Column(
                 Modifier.weight(1f).fillMaxHeight().clickable(role = Role.Tab) { onPick(t) }.semantics { selected = on },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
@@ -97,26 +119,27 @@ private fun NavBar(current: Tab, modifier: Modifier, onPick: (Tab) -> Unit) {
     }
 }
 
+/** 앱을 열 때 보여주는 이야기 한 장 */
 @Composable
-private fun FactCard(fact: Fact, onNext: () -> Unit, onClose: () -> Unit) {
+private fun FactCard(lesson: Lesson, onNext: () -> Unit, onStudy: () -> Unit, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
-    Box(
-        Modifier.fillMaxSize().background(Color(0x99070D12)).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = onClose),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        Surface(
-            Modifier.padding(16.dp).navigationBarsPadding().fillMaxWidth().widthIn(max = 520.dp).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {},
-            shape = RoundedCornerShape(24.dp),
-        ) {
-            Column(Modifier.padding(24.dp)) {
-                Text(fact.title, style = MaterialTheme.typography.headlineMedium)
-                Spacer(Modifier.height(12.dp))
-                Text(fact.body, style = MaterialTheme.typography.bodyLarge)
-                Spacer(Modifier.height(10.dp))
-                Text("출처: ${fact.source}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(22.dp))
-                Button(onClose, Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(14.dp)) { Text("오늘도 안 마실게요", style = MaterialTheme.typography.labelLarge) }
-                TextButton(onNext, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("다른 이야기 보기", style = MaterialTheme.typography.labelLarge) }
+    val quiet = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Box(Modifier.fillMaxSize().background(Color(0xA6070D12)).clickable(quiet, null, onClick = onClose), contentAlignment = Alignment.BottomCenter) {
+        Column(Modifier.padding(14.dp).navigationBarsPadding().widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(MaterialTheme.colorScheme.surface).clickable(quiet, null) {}) {
+            Box(Modifier.fillMaxWidth().height(158.dp).background(lerp(lesson.color, Color.White, .72f)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(136.dp).clip(CircleShape).background(Color.White.copy(alpha = .55f)))
+                LessonPicture(lesson, Modifier.size(104.dp))
+            }
+            Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 14.dp)) {
+                val card = lesson.cards[0]
+                Text(card.title, style = MaterialTheme.typography.headlineMedium)
+                Text(card.body, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyLarge)
+                Text("출처: ${lesson.source}", Modifier.padding(top = 8.dp, bottom = 18.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClose, Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(16.dp)) { Text("오늘도 안 마실게요", style = MaterialTheme.typography.labelLarge) }
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
+                    TextButton(onStudy, Modifier.heightIn(min = 48.dp)) { Text("이어서 공부하기", style = MaterialTheme.typography.labelLarge) }
+                    TextButton(onNext, Modifier.heightIn(min = 48.dp)) { Text("다른 이야기", style = MaterialTheme.typography.labelLarge) }
+                }
             }
         }
     }

@@ -26,6 +26,16 @@ data class DrinkLog(
 
 enum class Sex(val label: String, val bodyWater: Double) { MALE("남성", 0.68), FEMALE("여성", 0.55) }
 
+/** 나무를 심을 병의 모양 */
+enum class BottleStyle(val label: String, val glass: Glass) {
+    SOJU("소주병", Glass.GREEN), BEER("맥주병", Glass.BROWN), WINE("와인병", Glass.OLIVE), CHAMPAGNE("샴페인병", Glass.GREEN),
+    MAKGEOLLI("막걸리병", Glass.WHITE), WHISKY("양주병", Glass.CLEAR), GOURD("호리병", Glass.WHITE), CAN("맥주캔", Glass.BLUE)
+}
+
+enum class Glass(val label: String) { GREEN("초록"), BROWN("갈색"), OLIVE("올리브"), CLEAR("투명"), BLUE("파랑"), PINK("분홍"), WHITE("도자기") }
+
+data class BottleLook(val style: BottleStyle = BottleStyle.SOJU, val glass: Glass = style.glass)
+
 data class Profile(
     val sex: Sex = Sex.MALE,
     val weightKg: Int = 70,
@@ -34,9 +44,15 @@ data class Profile(
     /** 일주일 평균 술값(원) */
     val weeklySpend: Int = 50_000,
     val onboarded: Boolean = false,
+    val bottle: BottleLook = BottleLook(),
 )
 
-data class AppData(val profile: Profile = Profile(), val logs: List<DrinkLog> = emptyList())
+data class AppData(
+    val profile: Profile = Profile(),
+    val logs: List<DrinkLog> = emptyList(),
+    /** 끝낸 공부의 id. 하나마다 풍경에 새가 한 마리 온다. */
+    val learned: Set<String> = emptySet(),
+)
 
 const val HOUR = 3_600_000L
 const val DAY = 24 * HOUR

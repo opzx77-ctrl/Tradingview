@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
                 App(
                     data = model.data, fact = model.fact,
                     onProfile = model::updateProfile, onAdd = model::add, onRemove = model::remove,
-                    onNextFact = model::nextFact, onCloseFact = { model.fact = null },
+                    onLearn = model::learn, onNextFact = model::nextFact, onCloseFact = { model.fact = null },
                 )
             }
         }

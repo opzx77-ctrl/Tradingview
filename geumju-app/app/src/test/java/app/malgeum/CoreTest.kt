@@ -69,4 +69,19 @@ class CoreTest {
         assertTrue(Streak.unknownDrink(d, t0 + HOUR)); assertFalse(Streak.unknownDrink(d, t0 + DAY))
         assertFalse(Streak.unknownDrink(d.copy(logs = listOf(log(t0 - HOUR, 1, DrinkType.BEER to 1.0))), t0 + HOUR))
     }
+
+    @Test fun `공부 내용의 계산이 앱의 계산과 맞는다`() {
+        assertEquals(320.0, DrinkType.SOJU.gramsPerBottle * 7, 5.0)
+        val l = listOf(log(t0, 1, DrinkType.SOJU to 2.0))
+        assertEquals(12.7, (Alcohol.clearAt(l, man, t0, Alcohol.AVERAGE) - t0) / HOUR.toDouble(), .1)
+        assertEquals(19.1, (Alcohol.clearAt(l, man, t0, Alcohol.SLOW) - t0) / HOUR.toDouble(), .1)
+    }
+
+    @Test fun `공부는 id가 겹치지 않고 정답이 보기 안에 있다`() {
+        assertEquals(Lesson.entries.size, Lesson.entries.map { it.id }.toSet().size)
+        Lesson.entries.forEach { assertEquals(3, it.cards.size); assertTrue(it.quiz.answer in it.quiz.options.indices) }
+        val left = Lesson.HEART
+        assertEquals(left, Lesson.suggest(Lesson.entries.map { it.id }.toSet() - left.id))
+        assertNotEquals(left, Lesson.suggest(Lesson.entries.map { it.id }.toSet() - left.id, except = left))
+    }
 }

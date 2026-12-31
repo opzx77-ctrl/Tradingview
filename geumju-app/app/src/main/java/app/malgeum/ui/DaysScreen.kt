@@ -24,8 +24,7 @@ fun DaysScreen(data: AppData, now: Long, onRemove: (Long) -> Unit) {
     val byDay = remember(data.logs) { data.logs.groupBy { it.at.date() } }
     val since = minOf(data.profile.startAt.date().plusDays(1), data.logs.minOfOrNull { it.at.date() } ?: LocalDate.MAX)
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        ScreenTitle("달력")
+    Page("달력") {
         Panel {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 IconButton({ month = month.minusMonths(1) }) { Icon(painterResource(R.drawable.ic_left), "이전 달") }
@@ -50,7 +49,6 @@ fun DaysScreen(data: AppData, now: Long, onRemove: (Long) -> Unit) {
         MonthSummary(month, byDay, since, today)
         Spacer(Modifier.height(12.dp))
         DayDetail(day, byDay[day].orEmpty(), data, now, onRemove)
-        Spacer(Modifier.height(20.dp))
     }
 }
 

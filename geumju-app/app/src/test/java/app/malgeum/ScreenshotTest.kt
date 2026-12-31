@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -33,6 +35,10 @@ class ScreenshotTest {
 
     private fun shot(name: String, content: @Composable () -> Unit) {
         rule.setContent { MalgeumTheme(dark = name.endsWith("dark")) { content() } }
+        save(name)
+    }
+
+    private fun save(name: String) {
         rule.waitForIdle()
         val f = File("build/shots/$name.png").apply { parentFile!!.mkdirs() }
         val view = rule.activity.window.decorView
@@ -41,13 +47,24 @@ class ScreenshotTest {
         f.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun app(name: String, data: AppData, tab: Tab = Tab.VIEW, fact: Fact? = null) =
-        shot(name) { App(data, fact, {}, {}, {}, {}, {}, clock = { now }, firstTab = tab, moving = false) }
+    private fun app(name: String, data: AppData, tab: Tab = Tab.VIEW, fact: Lesson? = null, over: String? = null) =
+        shot(name) { App(data, fact, {}, {}, {}, {}, {}, {}, clock = { now }, firstTab = tab, firstOver = over, moving = false) }
 
     private fun sober(name: String, days: Double) = app(name, AppData(profile.copy(startAt = now - (days * DAY).toLong() - 12_345_000)))
 
     @Test fun s0() = app("00-night", AppData(profile, logs))
     @Test fun unknown() = app("18-unknown", AppData(profile.copy(startAt = now - HOUR)))
+    private val some = setOf("brain", "liver", "heart", "sleep")
+    private fun week(style: BottleStyle, days: Int = 8, birds: Int = 4, glass: Glass = style.glass) =
+        AppData(profile.copy(startAt = now - days * DAY, bottle = BottleLook(style, glass)), learned = Lesson.entries.take(birds).map { it.id }.toSet())
+
+    @Test fun learn() = app("20-learn", week(BottleStyle.SOJU).copy(learned = some), Tab.LEARN)
+    @Test fun learnDark() = app("21-learn-dark", week(BottleStyle.SOJU).copy(learned = some), Tab.LEARN)
+    @Test fun lesson() = app("22-lesson", week(BottleStyle.SOJU), over = "brain")
+    @Test fun bottle() = app("23-bottle", week(BottleStyle.GOURD, 16), over = "bottle")
+    @Test fun wine() = app("24-wine", week(BottleStyle.WINE, 35, 13))
+    @Test fun can() = app("25-can", week(BottleStyle.CAN, 5, 2))
+    @Test fun whisky() = app("26-whisky", week(BottleStyle.WHISKY, 105, 9, Glass.PINK))
     @Test fun s1() = sober("01-after-rain", 1.2)
     @Test fun s2() = sober("02-first-light", 3.2)
     @Test fun s3() = sober("03-morning", 7.2)
@@ -57,13 +74,36 @@ class ScreenshotTest {
     @Test fun s7() = sober("07-autumn", 101.0)
     @Test fun s8() = sober("08-snow", 181.0)
     @Test fun s9() = sober("09-aurora", 400.0)
-    @Test fun fact() = app("10-fact", AppData(profile.copy(startAt = now - 5 * DAY)), fact = FACTS[0])
+    @Test fun fact() = app("10-fact", AppData(profile.copy(startAt = now - 5 * DAY)), fact = Lesson.LIVER)
     @Test fun days() = app("11-days", AppData(profile, logs), Tab.DAYS)
     @Test fun body() = app("12-body", AppData(profile, logs), Tab.BODY)
-    @Test fun settings() = app("13-settings", AppData(profile, logs), Tab.SETTINGS)
+    @Test fun settings() = app("13-settings", AppData(profile, logs), over = "settings")
     @Test fun onboarding() = app("14-start", AppData())
     @Test fun bodyDark() = app("15-body-dark", AppData(profile, logs), Tab.BODY)
     @Test fun daysDark() = app("16-days-dark", AppData(profile, logs), Tab.DAYS)
+
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f) fun small() = app("30-small", week(BottleStyle.SOJU, 35, 3))
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f) fun smallLearn() = app("31-small-learn", week(BottleStyle.SOJU, 35, 3), Tab.LEARN)
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f) fun smallBottle() = app("32-small-bottle", week(BottleStyle.SOJU, 35, 3), over = "bottle")
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f) fun smallFact() = app("33-small-fact", week(BottleStyle.SOJU, 35, 3), fact = Lesson.BRAIN)
+
+    @Test fun quiz() {
+        var done = false
+        shot("27-quiz") { LessonScreen(Lesson.LIVER, false, { done = true }, {}) }
+        rule.onNodeWithText("다음").performClick(); rule.onNodeWithText("다음").performClick(); rule.onNodeWithText("문제 풀기").performClick()
+        rule.onNodeWithText("답을 골라 주세요").assertIsNotEnabled()
+        rule.onNodeWithText("평생 그대로다").performScrollTo().performClick()
+        rule.onNodeWithText("아쉬워요. 다시 골라 보세요.").assertExists()
+        rule.onNodeWithText("답을 골라 주세요").assertIsNotEnabled()
+        rule.onNodeWithText("술을 끊으면 좋아질 수 있다").performScrollTo().performClick()
+        save("28-quiz-right")
+        rule.onNodeWithText("마치고 새 부르기").performClick()
+        assertTrue(done)
+    }
+
+    @Test fun art() = shot("29-art") {
+        androidx.compose.foundation.layout.FlowRow { Lesson.entries.forEach { LessonPicture(it, androidx.compose.ui.Modifier.size(128.dp).padding(8.dp)) } }
+    }
 
     @Test fun `기록하면 병 수와 시각이 저장된다`() {
         var saved: DrinkLog? = null

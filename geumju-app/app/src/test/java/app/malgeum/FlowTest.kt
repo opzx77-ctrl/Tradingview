@@ -52,5 +52,22 @@ class FlowTest {
         rule.onNodeWithText("지우기").performScrollTo().performClick()
         rule.waitUntil(5000) { saved().logs.isEmpty() }
         assertTrue(saved().profile.onboarded)
+
+        // 병 바꾸기
+        tab("풍경")
+        rule.onNodeWithContentDescription("병 바꾸기").performClick()
+        rule.onNodeWithText("와인병").performClick(); rule.onNodeWithContentDescription("분홍 유리").performClick()
+        rule.onNodeWithText("이 병에 키우기").performClick()
+        rule.waitUntil(5000) { saved().profile.bottle == BottleLook(BottleStyle.WINE, Glass.PINK) }
+
+        // 공부 하나를 마치면 새가 온다
+        tab("공부")
+        rule.onNodeWithText("심장").performScrollTo().performClick()
+        repeat(2) { rule.onNodeWithText("다음").performClick() }
+        rule.onNodeWithText("문제 풀기").performClick()
+        rule.onNodeWithText("내려갔다").performScrollTo().performClick()
+        rule.onNodeWithText("마치고 새 부르기").performClick()
+        rule.waitUntil(5000) { saved().learned == setOf("heart") }
+        rule.onNodeWithContentDescription("취한 밤 풍경, 새 1마리").assertExists()
     }
 }
