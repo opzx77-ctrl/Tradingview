@@ -6,3 +6,7 @@ local.properties
 *.iml
 captures/
 app/src/androidTest/assets/photos/
+*.jks
+!app/debug.keystore
+*.aab
+release-signing.properties

@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
@@ -29,7 +30,7 @@ fun Muted(text: String, modifier: Modifier = Modifier) =
 fun Stepper(value: String, label: String, canLess: Boolean, onLess: () -> Unit, onMore: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         StepButton("−", "$label 줄이기", canLess, onLess)
-        Text(value, Modifier.widthIn(min = 58.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
+        Text(value, Modifier.widthIn(min = 58.dp).alpha(if (canLess) 1f else .5f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
         StepButton("+", "$label 늘리기", true, onMore)
     }
 }
@@ -74,6 +75,26 @@ private fun pickDateTime(context: Context, start: Long, onPick: (Long) -> Unit) 
     }, s.year, s.monthValue - 1, s.dayOfMonth).apply { datePicker.maxDate = System.currentTimeMillis() }.show()
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Dial(value: Float, range: ClosedFloatingPointRange<Float>, label: String, onChange: (Float) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Slider(
+        value, onChange, Modifier.semantics { contentDescription = label }, valueRange = range,
+        thumb = { Box(Modifier.size(26.dp).shadow(2.dp, CircleShape).background(Color.White, CircleShape).border(3.dp, c.primary, CircleShape)) },
+        track = { SliderDefaults.Track(it, Modifier.height(8.dp), colors = SliderDefaults.colors(activeTrackColor = c.primary, inactiveTrackColor = c.surfaceVariant), drawStopIndicator = null, thumbTrackGapSize = 0.dp) },
+    )
+}
+
+/** 화면의 가장 중요한 단추 */
+@Composable
+fun BigButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
+    Button(onClick, modifier.fillMaxWidth().heightIn(min = 56.dp), enabled, RoundedCornerShape(18.dp)) { Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center) }
+
+private fun closed(word: String) = word.last().let { it in '가'..'힣' && (it - '가') % 28 != 0 }
+fun String.iGa() = this + if (closed(this)) "이" else "가"
+fun String.eulReul() = this + if (closed(this)) "을" else "를"
+
 @Composable
 fun BodyInputs(p: Profile, onChange: (Profile) -> Unit) {
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -85,5 +106,5 @@ fun BodyInputs(p: Profile, onChange: (Profile) -> Unit) {
         Text("몸무게", style = MaterialTheme.typography.titleMedium)
         Text("${p.weightKg}kg", style = MaterialTheme.typography.titleLarge)
     }
-    Slider(p.weightKg.toFloat(), { onChange(p.copy(weightKg = Math.round(it))) }, valueRange = 35f..150f, modifier = Modifier.semantics { contentDescription = "몸무게" })
+    Dial(p.weightKg.toFloat(), 35f..150f, "몸무게") { onChange(p.copy(weightKg = Math.round(it))) }
 }

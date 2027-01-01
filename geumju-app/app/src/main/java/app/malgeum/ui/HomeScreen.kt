@@ -16,7 +16,7 @@ import app.malgeum.R
 import app.malgeum.core.*
 
 @Composable
-fun HomeScreen(data: AppData, now: Long, elapsed: Long, level: Double, moving: Boolean, onBottle: () -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(data: AppData, now: Long, elapsed: Long, level: Double, moving: Boolean, arriving: Float, onBottle: () -> Unit, onSettings: () -> Unit) {
     val scenery = LocalScenery.current
     var preview by remember { mutableStateOf<Stage?>(null) }
     val reached = Stage.of(elapsed)
@@ -26,14 +26,10 @@ fun HomeScreen(data: AppData, now: Long, elapsed: Long, level: Double, moving: B
 
     var panel by remember { mutableIntStateOf(0) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // 병이 아래 판에 가려지지 않게, 판 위에 남는 높이에 풍경을 맞춘다. 좁으면 나무를 글자 옆으로 비킨다.
-        val full = constraints.maxHeight.toFloat(); val free = full - panel
-        val zoom = free / .748f / full
-        val narrow = with(androidx.compose.ui.platform.LocalDensity.current) { free.toDp() } < 520.dp
         Landscape(
             shown, Modifier.fillMaxSize().semantics { contentDescription = "${(p ?: reached).title} 풍경, 새 ${scenery.birds}마리" }, scenery.bottle,
             liquid = if (p == null) scenery.liquid else 0f, dizzy = if (p == null) (level / .10).toFloat().coerceIn(0f, 1f) else 0f, birds = scenery.birds, moving = moving,
-            crop = if (panel == 0) null else Crop(zoom, .5f / zoom, if (narrow) .20f else 0f),
+            crop = cropAbove(constraints.maxHeight, panel), arriving = arriving,
         )
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 24.dp, end = 12.dp, top = 12.dp)) {
             Column(Modifier.weight(1f)) {
@@ -96,7 +92,7 @@ private fun Status(data: AppData, now: Long, preview: Stage?) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
             when {
                 preview != null -> {
-                    Text("${preview.title}을 다시 보는 중", style = MaterialTheme.typography.titleMedium, color = Color.White)
+                    Text("${preview.title.eulReul()} 다시 보는 중", style = MaterialTheme.typography.titleMedium, color = Color.White)
                     Text("한 번 더 누르면 지금 풍경으로 돌아가요", style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = .8f))
                 }
                 fast > now -> {

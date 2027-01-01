@@ -101,6 +101,31 @@ class ScreenshotTest {
         assertTrue(done)
     }
 
+    @Test fun `새 풍경이 열리면 한 번 보여준다`() {
+        var seen: Stage? = null
+        val d = AppData(profile.copy(startAt = now - 7 * DAY - HOUR), seen = Stage.FIRST_LIGHT.ordinal)
+        shot("34-opening") { App(d, Lesson.LIVER, {}, {}, {}, {}, {}, {}, onSeen = { seen = it }, clock = { now }, moving = false) }
+        rule.onNodeWithText("맑은 아침이 열렸어요").assertExists(); rule.onNodeWithText("오늘도 안 마실게요").assertDoesNotExist()
+        rule.onNodeWithText("계속 걸어갈게요").performClick()
+        assertEquals(Stage.MORNING, seen)
+    }
+
+    @Test fun `예전 기록이나 다시 시작한 기록은 조용히 맞춘다`() {
+        var seen: Stage? = null
+        rule.setContent { MalgeumTheme { App(AppData(profile.copy(startAt = now - DAY - HOUR), seen = Stage.SUMMER.ordinal), null, {}, {}, {}, {}, {}, {}, onSeen = { seen = it }, clock = { now }, moving = false) } }
+        rule.waitForIdle(); assertEquals(Stage.AFTER_RAIN, seen)
+        rule.onNodeWithText("계속 걸어갈게요").assertDoesNotExist()
+    }
+
+    @Test fun start2() {
+        shot("35-start2") { App(AppData(), null, {}, {}, {}, {}, {}, {}, clock = { now }, moving = false) }
+        rule.onNodeWithText("방금").performClick(); rule.onNodeWithText("다음").performClick(); save("35-start2")
+    }
+    @Test fun logEmpty() = app("36-log-empty", AppData(profile.copy(startAt = now - 15 * DAY)), Tab.LOG)
+    @Test fun daysLong() = app("37-days-long", week(BottleStyle.SOJU, 25), Tab.DAYS)
+    @Test @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f) fun smallStart() = app("38-small-start", AppData())
+    @Test fun lesson3() { shot("39-lesson3") { LessonScreen(Lesson.HEART, false, {}, {}) }; repeat(2) { rule.onNodeWithText("다음").performClick() }; save("39-lesson3") }
+
     @Test fun art() = shot("29-art") {
         androidx.compose.foundation.layout.FlowRow { Lesson.entries.forEach { LessonPicture(it, androidx.compose.ui.Modifier.size(128.dp).padding(8.dp)) } }
     }

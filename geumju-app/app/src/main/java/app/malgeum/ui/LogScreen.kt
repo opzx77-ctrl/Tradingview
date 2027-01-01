@@ -86,13 +86,13 @@ fun LogScreen(data: AppData, now: Long, sample: Pair<Bitmap, List<FoundBottle>>?
         message?.let { Text(it, Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button({ openCamera() }, Modifier.weight(1f).heightIn(min = 52.dp), enabled = !busy, shape = RoundedCornerShape(14.dp)) {
+            Button({ openCamera() }, Modifier.weight(1f).heightIn(min = 52.dp), enabled = !busy, shape = RoundedCornerShape(18.dp)) {
                 Icon(painterResource(R.drawable.ic_camera), null, Modifier.size(22.dp)); Spacer(Modifier.width(8.dp))
                 Text(if (p == null) "병 찍기" else "다시 찍기", style = MaterialTheme.typography.labelLarge)
             }
             FilledTonalButton(
                 { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.weight(1f).heightIn(min = 52.dp), enabled = !busy,
-                shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.filledTonalButtonColors(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurface),
+                shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.filledTonalButtonColors(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurface),
             ) { Text("앨범에서 고르기", style = MaterialTheme.typography.labelLarge) }
         }
         Spacer(Modifier.height(16.dp))
@@ -134,7 +134,7 @@ fun LogScreen(data: AppData, now: Long, sample: Pair<Bitmap, List<FoundBottle>>?
         }
         Button(
             { onSave(DrinkLog(System.currentTimeMillis(), at!!, bottles.filterValues { it > 0 }, people)) },
-            Modifier.fillMaxWidth().heightIn(min = 54.dp), enabled = total > 0 && at != null && !busy, shape = RoundedCornerShape(14.dp),
+            Modifier.fillMaxWidth().heightIn(min = 54.dp), enabled = total > 0 && at != null && !busy, shape = RoundedCornerShape(18.dp),
         ) { Text(when { total <= 0 -> "마신 병을 더해 주세요"; at == null -> "마지막 잔 시각을 골라 주세요"; else -> "기록하고 시계 다시 시작" }, style = MaterialTheme.typography.labelLarge) }
     }
 }

@@ -52,6 +52,8 @@ data class AppData(
     val logs: List<DrinkLog> = emptyList(),
     /** 끝낸 공부의 id. 하나마다 풍경에 새가 한 마리 온다. */
     val learned: Set<String> = emptySet(),
+    /** 열리는 장면까지 본 풍경의 순서. 아직 정하지 않았으면 -1. */
+    val seen: Int = -1,
 )
 
 const val HOUR = 3_600_000L

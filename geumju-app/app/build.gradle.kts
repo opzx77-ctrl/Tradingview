@@ -12,8 +12,8 @@ android {
         applicationId = "app.malgeum"
         minSdk = 28 // 병 찾기 라이브러리의 최소 조건 (Android 9)
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // 실제 폰은 ARM만 필요하다. x86_64 에뮬레이터에서 돌릴 때는 -Pemulator 를 붙인다.
         ndk { abiFilters += if (project.hasProperty("emulator")) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
@@ -28,6 +28,18 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // Play 스토어용. 비밀번호는 파일에 적지 않고 '출시파일-만들기.bat'이 환경 변수로 넘긴다.
+        create("upload") {
+            System.getenv("MALGEUM_KEY_FILE")?.let { storeFile = file(it) }
+            storePassword = System.getenv("MALGEUM_KEY_PASSWORD")
+            keyAlias = "upload"
+            keyPassword = System.getenv("MALGEUM_KEY_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        // 키가 없으면 서명하지 않은 파일이 나온다. 그 파일은 Play에 올릴 수 없다.
+        release { if (System.getenv("MALGEUM_KEY_FILE") != null) signingConfig = signingConfigs.getByName("upload") }
     }
 
     compileOptions {
@@ -38,7 +50,7 @@ android {
     buildFeatures { compose = true }
     androidResources { noCompress += "tflite" }
     packaging { jniLibs.useLegacyPackaging = true }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions { unitTests { isIncludeAndroidResources = true; all { it.maxParallelForks = 2 } } }
 }
 
 dependencies {

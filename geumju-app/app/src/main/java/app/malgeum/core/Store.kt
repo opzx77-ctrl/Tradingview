@@ -24,6 +24,8 @@ class Store(private val file: File) {
         catch (e: java.io.IOException) { atomic.failWrite(out); throw e }
     }
 
+    fun erase() { atomic.delete(); File(file.parentFile, file.name + ".broken").delete() }
+
     companion object {
         fun encode(d: AppData): String = JSONObject().apply {
             put("version", 1)
@@ -33,6 +35,7 @@ class Store(private val file: File) {
                 put("onboarded", d.profile.onboarded)
                 put("bottle", d.profile.bottle.style.name); put("glass", d.profile.bottle.glass.name)
             })
+            put("seen", d.seen)
             put("learned", JSONArray(d.learned.toList()))
             put("logs", JSONArray().apply {
                 d.logs.forEach { l ->
@@ -65,6 +68,7 @@ class Store(private val file: File) {
                         l.optInt("people", 1).coerceAtLeast(1))
                 },
                 (0 until learned.length()).map { learned.getString(it) }.toSet(),
+                o.optInt("seen", -1),
             )
         }
     }

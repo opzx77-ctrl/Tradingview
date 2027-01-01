@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Malgeum" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/night</item>
+        <item name="android:colorAccent">@color/green</item>
+    </style>
+    <color name="green">#63CFA0</color>
+</resources>

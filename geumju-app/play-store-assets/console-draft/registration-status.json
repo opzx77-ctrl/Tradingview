@@ -1,0 +1,12 @@
+{
+  "app": "오늘도 맑음",
+  "package": "app.malgeum",
+  "versionName": "1.2",
+  "versionCode": 3,
+  "targetSdk": 36,
+  "status": "자료 준비 끝. 콘솔에는 아직 아무것도 입력하지 않음",
+  "signedBundle": "없음. 출시파일-만들기.bat으로 사용자 PC에서 만든다",
+  "privacyUrl": "https://claude.ai/artifact/1145AUYPvHn3h2H82ckUP4 (지금은 비공개. 사용자가 공개로 바꿔야 함)",
+  "remaining": ["실제 휴대폰 확인", "서명한 AAB", "처리방침 공개", "연락처 메일", "IARC 약관 동의", "개인 계정으로 건강 앱 등록이 되는지 확인", "심사 요청"],
+  "updated": "2027-01-01"
+}

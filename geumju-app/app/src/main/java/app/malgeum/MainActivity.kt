@@ -20,6 +20,7 @@ class MainActivity : ComponentActivity() {
                     data = model.data, fact = model.fact,
                     onProfile = model::updateProfile, onAdd = model::add, onRemove = model::remove,
                     onLearn = model::learn, onNextFact = model::nextFact, onCloseFact = { model.fact = null },
+                    onSeen = model::see, onErase = model::eraseAll,
                 )
             }
         }

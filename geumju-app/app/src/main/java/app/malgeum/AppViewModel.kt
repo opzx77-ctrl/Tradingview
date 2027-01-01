@@ -18,6 +18,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun add(log: DrinkLog) = change(data.copy(logs = (data.logs + log).sortedBy { it.at }))
     fun remove(id: Long) = change(data.copy(logs = data.logs.filterNot { it.id == id }))
     fun learn(lesson: Lesson) { if (lesson.id !in data.learned) change(data.copy(learned = data.learned + lesson.id)) }
+    fun see(stage: Stage) { if (data.seen != stage.ordinal) change(data.copy(seen = stage.ordinal)) }
+    fun eraseAll() { data = AppData(); disk.launch { store.erase() } }
     fun nextFact() { fact = Lesson.suggest(data.learned, except = fact) }
 
     private fun change(new: AppData) {

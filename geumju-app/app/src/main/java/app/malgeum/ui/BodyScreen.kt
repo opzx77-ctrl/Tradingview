@@ -84,9 +84,9 @@ private fun Curve(data: AppData, now: Long, end: Long) {
     val m = rememberTextMeasurer()
     val minute = now / 60_000
     val points = remember(data, minute) { (0..160).map { i -> (from + (to - from) * i / 160).let { t -> Triple(t, Alcohol.levelAt(data.logs, data.profile, t, Alcohol.AVERAGE), Alcohol.levelAt(data.logs, data.profile, t, Alcohol.SLOW)) } } }
-    val top = maxOf(.04, points.maxOf { it.third } * 1.12)
+    val top = maxOf(.04, points.maxOf { it.third } * 1.28)
     val small = TextStyle(fontFamily = Body, fontSize = 12.sp, color = c.onSurfaceVariant)
-    Canvas(Modifier.fillMaxWidth().height(170.dp).semantics { contentDescription = "시간에 따라 알코올이 빠지는 그래프" }) {
+    Canvas(Modifier.fillMaxWidth().height(190.dp).semantics { contentDescription = "시간에 따라 알코올이 빠지는 그래프" }) {
         val h = size.height - 24.dp.toPx()
         fun x(t: Long) = (t - from).toFloat() / (to - from) * size.width
         fun y(v: Double) = h - (v / top * h).toFloat()
@@ -94,17 +94,22 @@ private fun Curve(data: AppData, now: Long, end: Long) {
             points.forEachIndexed { i, p -> if (i == 0) moveTo(x(p.first), y(p.third)) else lineTo(x(p.first), y(p.third)) }
             points.asReversed().forEach { lineTo(x(it.first), y(it.second)) }; close()
         }
-        drawPath(area, c.tertiary.copy(alpha = .28f))
-        for (slowLine in listOf(false, true)) drawPath(Path().apply {
-            points.forEachIndexed { i, p -> val v = if (slowLine) p.third else p.second; if (i == 0) moveTo(x(p.first), y(v)) else lineTo(x(p.first), y(v)) }
-        }, c.tertiary, style = Stroke(2.dp.toPx()))
+        fun line(slowLine: Boolean) = Path().apply { points.forEachIndexed { i, p -> val v = if (slowLine) p.third else p.second; if (i == 0) moveTo(x(p.first), y(v)) else lineTo(x(p.first), y(v)) } }
+        fun under(slowLine: Boolean) = Path().apply { addPath(line(slowLine)); lineTo(size.width, h); lineTo(0f, h); close() }
+        // 확실히 남아 있는 만큼은 진하게, 느린 사람에게만 남는 만큼은 옅게 술을 채운다.
+        drawPath(area, c.tertiary.copy(alpha = .20f))
+        drawPath(under(false), Brush.verticalGradient(listOf(c.tertiary.copy(alpha = .62f), c.tertiary.copy(alpha = .26f)), 0f, h))
+        drawPath(line(true), c.tertiary, style = Stroke(2.5.dp.toPx(), join = StrokeJoin.Round, cap = StrokeCap.Round))
         drawLine(c.outline, Offset(0f, h), Offset(size.width, h), 1.dp.toPx())
         // 단속 기준
-        drawLine(c.error, Offset(0f, y(.03)), Offset(size.width, y(.03)), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
-        drawLine(c.onSurface, Offset(x(now), 0f), Offset(x(now), h), 1.5.dp.toPx())
-        val label = m.measure("지금", small.copy(color = c.onSurface))
-        drawText(label, topLeft = Offset((x(now) - label.size.width / 2).coerceIn(0f, size.width - label.size.width), h + 5.dp.toPx()))
+        drawLine(c.error, Offset(0f, y(.03)), Offset(size.width, y(.03)), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())))
+        drawLine(c.onSurface, Offset(x(now), 20.dp.toPx()), Offset(x(now), h), 1.5.dp.toPx())
+        for (v in listOf(points.minBy { kotlin.math.abs(it.first - now) })) for (q in setOf(v.second, v.third)) if (q > 0) { drawCircle(c.surface, 6.dp.toPx(), Offset(x(now), y(q))); drawCircle(c.tertiary, 4.dp.toPx(), Offset(x(now), y(q))) }
+        val label = m.measure("지금", small.copy(color = c.surface, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
+        val lw = label.size.width + 16.dp.toPx(); val lx = (x(now) - lw / 2).coerceIn(0f, size.width - lw)
+        drawRoundRect(c.onSurface, Offset(lx, 0f), androidx.compose.ui.geometry.Size(lw, 22.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(11.dp.toPx()))
+        drawText(label, topLeft = Offset(lx + 8.dp.toPx(), 11.dp.toPx() - label.size.height / 2))
         val e = m.measure(end.upToHour().pattern("a h시"), small)
-        if (x(now) + label.size.width < x(end) - e.size.width) drawText(e, topLeft = Offset((x(end) - e.size.width / 2).coerceAtMost(size.width - e.size.width), h + 5.dp.toPx()))
+        drawText(e, topLeft = Offset((x(end) - e.size.width / 2).coerceAtMost(size.width - e.size.width), h + 5.dp.toPx()))
     }
 }

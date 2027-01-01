@@ -34,6 +34,7 @@ class FlowTest {
     @Test fun `처음 설정하고 술을 기록했다가 지운다`() {
         rule.onNodeWithText("마신 때를 골라 주세요").assertIsNotEnabled()
         rule.onNodeWithText("3시간 전").performClick()
+        rule.onNodeWithText("다음").performScrollTo().performClick()
         rule.onNodeWithText("금주 시작").performScrollTo().performClick()
         rule.onNodeWithText("오늘도 안 마실게요").performClick()
         rule.onNodeWithText("얼마나 마셨는지 알려 주세요").assertExists()
@@ -69,5 +70,15 @@ class FlowTest {
         rule.onNodeWithText("마치고 새 부르기").performClick()
         rule.waitUntil(5000) { saved().learned == setOf("heart") }
         rule.onNodeWithContentDescription("취한 밤 풍경, 새 1마리").assertExists()
+
+        // 모두 지우면 처음으로 돌아간다
+        rule.onNodeWithContentDescription("설정").performClick()
+        rule.onNodeWithText("개인정보 처리방침").performScrollTo().performClick()
+        rule.onNodeWithText("앱에 인터넷 권한이 없어", substring = true).assertExists()
+        rule.onNodeWithContentDescription("뒤로").performClick()
+        rule.onNodeWithText("기록 모두 지우기").performScrollTo().performClick()
+        rule.onNodeWithText("모두 지우기").performClick()
+        rule.onNodeWithText("마신 때를 골라 주세요").assertExists()
+        rule.waitUntil(5000) { !File(rule.activity.filesDir, "malgeum.json").exists() }
     }
 }

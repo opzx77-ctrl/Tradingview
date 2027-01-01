@@ -45,7 +45,7 @@ fun BottleScreen(look: BottleLook, scene: Scene, birds: Int, liquid: Float, movi
                     )
                 }
             }
-            Button(onClose, Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 54.dp), shape = RoundedCornerShape(16.dp)) { Text("이 병에 키우기", style = MaterialTheme.typography.labelLarge) }
+            Button(onClose, Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(18.dp)) { Text("이 병에 키우기", style = MaterialTheme.typography.labelLarge) }
         }
     }
 }

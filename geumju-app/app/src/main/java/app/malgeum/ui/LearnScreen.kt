@@ -1,7 +1,8 @@
 package app.malgeum.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
@@ -106,6 +107,31 @@ private fun BodyMap(learned: Set<String>, onOpen: (Lesson) -> Unit) {
     }
 }
 
+/** 둥근 잔 속 그림. [level]만큼 술에 잠긴다. */
+@Composable
+private fun Soaking(lesson: Lesson, level: Float, modifier: Modifier) = Canvas(modifier.clip(CircleShape)) {
+    val w = size.width; val drink = Color(0xFFE9A23B)
+    fun wave(shift: Float) = Path().apply {
+        val y = size.height * (1f - level)
+        moveTo(0f, size.height); lineTo(0f, y)
+        for (i in 0..24) { val f = i / 24f; lineTo(f * w, y + w * .016f * kotlin.math.sin(f * 9f + shift + level * 12f)) }
+        lineTo(w, size.height); close()
+    }
+    drawRect(Color.White.copy(alpha = .72f))
+    if (level > .01f) { drawPath(wave(0f), drink.copy(alpha = .30f)); drawPath(wave(2.2f), drink.copy(alpha = .30f)) }
+    lessonArt(lesson, center, w * .62f, lesson.color)
+    if (level > .01f) {
+        drawPath(wave(0f), drink.copy(alpha = .26f))
+        for (i in 0 until 9) {
+            val f = (i * .37f + .13f) % 1f; val up = (i * .61f + level * 1.3f) % 1f
+            drawCircle(Color.White.copy(alpha = .55f), w * (.008f + .009f * (i % 3)), Offset(w * (.14f + .72f * f), size.height * (1f - level * up * .9f)), style = if (i % 2 == 0) Fill else Stroke(w * .005f))
+        }
+    }
+    // 잔의 윤기와 테
+    drawArc(Color.White.copy(alpha = .8f), 200f, 42f, false, Offset(w * .06f, w * .06f), Size(w * .88f, w * .88f), style = Stroke(w * .022f, cap = StrokeCap.Round))
+    drawCircle(lerp(lesson.color, Color.White, .35f), w / 2 - w * .008f, style = Stroke(w * .016f))
+}
+
 /** 카드 세 장을 넘겨 보고 문제를 하나 푼다. */
 @Composable
 fun LessonScreen(lesson: Lesson, alreadyDone: Boolean, onDone: () -> Unit, onClose: () -> Unit) {
@@ -123,39 +149,43 @@ fun LessonScreen(lesson: Lesson, alreadyDone: Boolean, onDone: () -> Unit, onClo
             }
             IconButton(onClose) { Icon(painterResource(R.drawable.ic_close), "닫기", tint = ink) }
         }
-        AnimatedContent(step, Modifier.weight(1f), label = "card") { s ->
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val room = maxHeight
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
-                if (s < last) {
-                    val card = lesson.cards[s]
-                    Box(Modifier.fillMaxWidth().padding(vertical = 26.dp), contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(210.dp).clip(CircleShape).background(Color.White.copy(alpha = .6f)))
-                        LessonPicture(lesson, Modifier.size(140.dp))
-                    }
-                    Text("${lesson.place}: ${lesson.title}", style = MaterialTheme.typography.labelLarge, color = accent)
-                    Text(card.title, Modifier.padding(top = 8.dp, bottom = 12.dp).semantics { heading() }, fontFamily = Sign, fontSize = 31.sp, lineHeight = 40.sp, color = ink)
-                    Text(card.body, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 30.sp), color = ink)
-                } else {
-                    Text("문제 하나", Modifier.padding(top = 34.dp), style = MaterialTheme.typography.labelLarge, color = accent)
-                    Text(lesson.quiz.question, Modifier.padding(top = 8.dp, bottom = 22.dp).semantics { heading() }, fontFamily = Sign, fontSize = 29.sp, lineHeight = 38.sp, color = ink)
-                    lesson.quiz.options.forEachIndexed { i, o ->
-                        val right = solved && i == picked; val wrong = i == picked && !solved
-                        Row(
-                            Modifier.fillMaxWidth().padding(bottom = 10.dp).heightIn(min = 60.dp).clip(RoundedCornerShape(16.dp))
-                                .background(if (right) Color(0xFF0E6B4C) else Color.White).border(2.dp, if (wrong) Color(0xFFB3361E) else Color.Transparent, RoundedCornerShape(16.dp))
-                                .clickable(enabled = !solved) { picked = i }.padding(horizontal = 18.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(o, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = if (right) Color.White else ink)
-                            if (right) Icon(painterResource(R.drawable.ic_check), "정답", tint = Color.White)
-                            if (wrong) Icon(painterResource(R.drawable.ic_close), "오답", Modifier.size(20.dp), Color(0xFFB3361E))
+                // 장을 넘길수록 술이 차오르고, 문제를 맞히면 빠진다.
+                val disc by animateDpAsState(if (step < last) (room * .44f).coerceIn(150.dp, 330.dp) else 128.dp, tween(450), label = "disc")
+                val level by animateFloatAsState(if (solved) 0f else if (step < last) listOf(.22f, .46f, .68f)[minOf(step, 2)] else .78f, tween(if (solved) 1400 else 900), label = "level")
+                Box(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 20.dp), contentAlignment = Alignment.Center) { Soaking(lesson, level, Modifier.size(disc)) }
+                AnimatedContent(step, transitionSpec = { (fadeIn(tween(260, 120)) + slideInHorizontally(tween(320)) { it / 10 * if (targetState > initialState) 1 else -1 }) togetherWith fadeOut(tween(120)) }, label = "card") { s ->
+                    Column(Modifier.fillMaxWidth()) {
+                        if (s < last) {
+                            val card = lesson.cards[s]
+                            Text("${lesson.place}: ${lesson.title}", style = MaterialTheme.typography.labelLarge, color = accent)
+                            Text(card.title, Modifier.padding(top = 8.dp, bottom = 12.dp).semantics { heading() }, fontFamily = Sign, fontSize = 31.sp, lineHeight = 40.sp, color = ink)
+                            Text(card.body, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 30.sp), color = ink)
+                        } else {
+                            Text(lesson.quiz.question, Modifier.padding(bottom = 18.dp).semantics { heading() }, fontFamily = Sign, fontSize = 27.sp, lineHeight = 36.sp, color = ink)
+                            lesson.quiz.options.forEachIndexed { i, o ->
+                                val right = solved && i == picked; val wrong = i == picked && !solved
+                                Row(
+                                    Modifier.fillMaxWidth().padding(bottom = 10.dp).heightIn(min = 60.dp).clip(RoundedCornerShape(18.dp))
+                                        .background(if (right) Color(0xFF0E6B4C) else Color.White).border(2.dp, if (wrong) Color(0xFFB3361E) else Color.Transparent, RoundedCornerShape(18.dp))
+                                        .clickable(enabled = !solved) { picked = i }.padding(horizontal = 18.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(o, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = if (right) Color.White else ink)
+                                    if (right) Icon(painterResource(R.drawable.ic_check), "정답", tint = Color.White)
+                                    if (wrong) Icon(painterResource(R.drawable.ic_close), "오답", Modifier.size(20.dp), Color(0xFFB3361E))
+                                }
+                            }
+                            if (picked >= 0) Column(Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+                                Text(if (solved) "맞아요!" else "아쉬워요. 다시 골라 보세요.", fontFamily = Sign, fontSize = 23.sp, color = if (solved) Color(0xFF0E6B4C) else Color(0xFFB3361E))
+                                if (solved) Text(lesson.quiz.why, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyLarge, color = ink)
+                            }
                         }
-                    }
-                    if (picked >= 0) Column(Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
-                        Text(if (solved) "맞아요!" else "아쉬워요. 다시 골라 보세요.", fontFamily = Sign, fontSize = 23.sp, color = if (solved) Color(0xFF0E6B4C) else Color(0xFFB3361E))
-                        if (solved) Text(lesson.quiz.why, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyLarge, color = ink)
+                        Text("출처: ${lesson.source}", Modifier.padding(top = 16.dp, bottom = 18.dp), style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = .72f))
                     }
                 }
-                Text("출처: ${lesson.source}", Modifier.padding(top = 18.dp, bottom = 18.dp), style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = .72f))
             }
         }
         val can = step < last || solved

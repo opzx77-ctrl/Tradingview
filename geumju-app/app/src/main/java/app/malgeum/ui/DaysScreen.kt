@@ -7,7 +7,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
@@ -38,7 +40,9 @@ fun DaysScreen(data: AppData, now: Long, onRemove: (Long) -> Unit) {
                     val n = week * 7 + i - lead + 1
                     if (n !in 1..month.lengthOfMonth()) Spacer(Modifier.weight(1f)) else {
                         val d = month.atDay(n)
-                        DayCell(d, byDay[d].orEmpty(), sober = d in since..today, future = d > today, on = d == day, residual = residual(data, d, now), Modifier.weight(1f)) { day = d }
+                        val last = byDay.keys.filter { it <= d }.maxOrNull() ?: data.profile.startAt.date()
+                        fun dry(x: LocalDate) = x in since..today && x !in byDay
+                        DayCell(d, byDay[d].orEmpty(), sober = dry(d), streak = java.time.temporal.ChronoUnit.DAYS.between(last, d).toInt(), before = dry(d.minusDays(1)), after = dry(d.plusDays(1)), future = d > today, today = d == today, on = d == day, residual = residual(data, d, now), Modifier.weight(1f)) { day = d }
                     }
                 }
             }
@@ -56,44 +60,70 @@ fun DaysScreen(data: AppData, now: Long, onRemove: (Long) -> Unit) {
 private fun residual(data: AppData, d: LocalDate, now: Long): Long =
     Alcohol.residualMs(data.logs, data.profile, d.startMs(), minOf(d.plusDays(1).startMs(), now), Alcohol.SLOW)
 
+private val amber = Color(0xFFE9A23B)
+/** 새 풍경이 열리는 날에는 꽃이 핀다. */
+private val bloomDays = Stage.entries.map { it.afterHours / 24 }.filter { it > 1 }.toSet()
+
+/**
+ * 달력 한 칸. 마신 날에는 그 병이, 안 마신 날에는 이어지는 덩굴이 보인다.
+ * 몸에 알코올이 있던 시간만큼 칸에 술이 찬다.
+ * @param streak 마지막으로 마신 날부터 며칠째인지
+ */
 @Composable
-private fun DayCell(d: LocalDate, logs: List<DrinkLog>, sober: Boolean, future: Boolean, on: Boolean, residual: Long, modifier: Modifier, onClick: () -> Unit) {
+private fun DayCell(d: LocalDate, logs: List<DrinkLog>, sober: Boolean, streak: Int, before: Boolean, after: Boolean, future: Boolean, today: Boolean, on: Boolean, residual: Long, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val main = logs.flatMap { it.bottles.entries }.maxByOrNull { it.key.gramsPerBottle * it.value }?.key
+    val vine = sober && main == null
     val state = when { main != null -> "${main.label} 마심"; residual > 0 -> "알코올 남아 있던 날"; sober -> "안 마신 날"; else -> "" }
-    Column(
-        modifier.height(50.dp).padding(2.dp).clip(RoundedCornerShape(10.dp)).then(if (on) Modifier.border(2.dp, c.primary, RoundedCornerShape(10.dp)) else Modifier)
-            .clickable(enabled = !future, onClick = onClick).clearAndSetSemantics { contentDescription = "${d.monthValue}월 ${d.dayOfMonth}일 $state"; selected = on },
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    val stem = if (c.background.luminance() > .5f) Color(0xFF3B9B58) else Color(0xFF58BE78)
+    Box(
+        modifier.height(62.dp).padding(vertical = 2.dp).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, enabled = !future, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = "${d.monthValue}월 ${d.dayOfMonth}일 $state"; selected = on },
     ) {
-        Box(Modifier.size(27.dp).clip(CircleShape).background(main?.color ?: Color.Transparent), contentAlignment = Alignment.Center) {
-            Text("${d.dayOfMonth}", style = MaterialTheme.typography.bodyMedium, color = when { main != null -> Color.White; future -> c.onSurfaceVariant.copy(alpha = .45f); else -> c.onSurface })
+        Canvas(Modifier.fillMaxSize()) {
+            val pad = 2.dp.toPx(); val round = CornerRadius(12.dp.toPx())
+            val cell = RoundRect(pad, 0f, size.width - pad, size.height, round)
+            val cx = size.width / 2
+            if (on) drawRoundRect(c.surfaceVariant, Offset(pad, 0f), Size(size.width - pad * 2, size.height), round)
+            if (residual > 0) clipPath(Path().apply { addRoundRect(cell) }) {
+                if (!on) drawRect(amber.copy(alpha = .13f))
+                val y = size.height * (1f - (residual / DAY.toFloat()).coerceIn(.08f, 1f))
+                drawPath(Path().apply { moveTo(0f, size.height); lineTo(0f, y); for (i in 0..12) lineTo(size.width * i / 12f, y + 1.5.dp.toPx() * kotlin.math.sin(i * .9f)); lineTo(size.width, size.height); close() }, amber.copy(alpha = .42f))
+            }
+            if (main != null) drawBottle(main.look, cx, size.height - 4.dp.toPx(), 30.dp.toPx() / main.look.style.tall, shadow = false, body = .95f)
+            if (vine) {
+                val y = size.height - 13.dp.toPx(); val line = 2.dp.toPx(); val dip = 3.dp.toPx()
+                if (before) drawPath(Path().apply { moveTo(0f, y); quadraticTo(cx / 2, y + dip, cx, y) }, stem, style = Stroke(line))
+                if (after) drawPath(Path().apply { moveTo(cx, y); quadraticTo(cx * 1.5f, y - dip, size.width, y) }, stem, style = Stroke(line))
+                val grow = .62f + .38f * (streak / 21f).coerceIn(0f, 1f)
+                if (streak in bloomDays) {
+                    val r = 3.6.dp.toPx(); val at = Offset(cx, y - 2.dp.toPx())
+                    for (k in 0..4) { val a = k * 1.2566f - 1.57f; drawCircle(Color(0xFFF58FB0), r, at + Offset(kotlin.math.cos(a) * r * 1.25f, kotlin.math.sin(a) * r * 1.25f)) }
+                    drawCircle(Color(0xFFFFD257), r * .85f, at)
+                } else for (k in listOf(-1f, 1f)) rotate(k * -32f, Offset(cx, y)) {
+                    val lw = 10.dp.toPx() * grow; val lh = 5.6.dp.toPx() * grow
+                    drawPath(Path().apply { moveTo(cx, y); quadraticTo(cx + k * lw * .45f, y - lh, cx + k * lw, y); quadraticTo(cx + k * lw * .45f, y + lh * .8f, cx, y) }, if (k < 0) stem else lerp(stem, Color(0xFFB6E38A), .45f))
+                }
+            }
+            if (on) drawRoundRect(c.primary, Offset(pad, 0f) + Offset(line(1), line(1)), Size(size.width - pad * 2 - line(2), size.height - line(2)), round, Stroke(2.dp.toPx()))
         }
-        Spacer(Modifier.height(3.dp))
-        when {
-            residual > 0 -> Box(Modifier.width(20.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFE9A23B)))
-            sober && main == null -> Sprout(Modifier.size(width = 14.dp, height = 7.dp))
-            else -> Spacer(Modifier.height(4.dp))
-        }
+        Text(
+            "${d.dayOfMonth}", Modifier.align(Alignment.TopCenter).padding(top = 4.dp), style = if (today) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodyMedium,
+            color = when { future -> c.onSurfaceVariant.copy(alpha = .45f); today -> c.primary; else -> c.onSurface },
+        )
     }
 }
 
-@Composable
-private fun Sprout(modifier: Modifier) = Canvas(modifier) {
-    val leaf = Color(0xFF3FAE5A)
-    drawOval(leaf, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Size(size.width * .48f, size.height * .75f))
-    drawOval(leaf, androidx.compose.ui.geometry.Offset(size.width * .52f, 0f), androidx.compose.ui.geometry.Size(size.width * .48f, size.height * .75f))
-    drawLine(leaf, androidx.compose.ui.geometry.Offset(size.width / 2, size.height * .4f), androidx.compose.ui.geometry.Offset(size.width / 2, size.height), size.width * .1f)
-}
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.line(n: Int) = n.dp.toPx()
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Legend() = Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun Legend() = FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     @Composable fun item(text: String, mark: @Composable () -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
-        mark(); Spacer(Modifier.width(5.dp)); Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        mark(); Spacer(Modifier.width(6.dp)); Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    item("마신 날") { Box(Modifier.size(11.dp).clip(CircleShape).background(DrinkType.SOJU.color)) }
-    item("알코올 잔존") { Box(Modifier.width(16.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFFE9A23B))) }
-    item("맑은 날") { Sprout(Modifier.size(14.dp, 7.dp)) }
+    item("안 마신 날은 덩굴이 이어져요") { Canvas(Modifier.size(18.dp, 10.dp)) { drawLine(Color(0xFF3B9B58), Offset(0f, center.y), Offset(size.width, center.y), 2.dp.toPx(), StrokeCap.Round); drawOval(Color(0xFF58B56C), Offset(size.width * .3f, 0f), Size(size.width * .42f, size.height * .6f)) } }
+    item("술이 몸에 있던 시간만큼 차요") { Box(Modifier.size(12.dp).clip(RoundedCornerShape(4.dp)).background(amber.copy(alpha = .16f))) { Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(7.dp).background(amber.copy(alpha = .6f))) } }
 }
 
 @Composable
@@ -104,7 +134,18 @@ private fun MonthSummary(month: YearMonth, byDay: Map<LocalDate, List<DrinkLog>>
     Panel {
         Text("안 마신 날 ${days.size - drank}일, 마신 날 ${drank}일", style = MaterialTheme.typography.titleMedium)
         val mine = DrinkType.entries.associateWith { t -> logs.sumOf { it.myBottles(t) } }
-        Muted(if (logs.isEmpty()) "이 달에 기록한 술이 없어요." else "내가 마신 양: ${mine.describe()}")
+        if (logs.isEmpty()) Muted("이 달에 기록한 술이 없어요.")
+        else Row(Modifier.fillMaxWidth().padding(top = 12.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            mine.filterValues { it > 0 }.forEach { (t, n) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BottlePicture(t.look, Modifier.size(width = 26.dp, height = 44.dp))
+                    Column(Modifier.padding(start = 6.dp)) {
+                        Text("${n.short()}병", style = MaterialTheme.typography.titleLarge)
+                        Text(t.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
     }
 }
 

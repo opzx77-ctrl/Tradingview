@@ -3,7 +3,7 @@ package app.malgeum.ui
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.text.style.LineBreak
@@ -38,6 +38,23 @@ val DrinkType.color: Color
         DrinkType.MAKGEOLLI -> Color(0xFF8C8A6E)
         DrinkType.SPIRIT -> Color(0xFF8A4B22)
     }
+
+/** 지금 풍경의 하늘빛을 바탕색에 옅게 들인다. 금주가 길어지면 앱 전체의 색도 따라 바뀐다. */
+@Composable
+fun SceneTint(scene: Scene, content: @Composable () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val tinted = if (c.background.luminance() > .5f) {
+        val sky = lerp(scene.skyMid, scene.skyLow, .3f)
+        val dark = sky.luminance() < .18f
+        // 단추는 흰 판에서도 보이게 산 빛을 섞어 조금 더 진하게 한다.
+        val soft = lerp(Color.White, lerp(sky, scene.mid, .5f), if (dark) .20f else .34f)
+        c.copy(background = lerp(Color.White, sky, if (dark) .15f else .30f), surfaceVariant = soft, secondaryContainer = soft)
+    } else {
+        val night = lerp(scene.panel, Color(0xFF0B1315), .45f)
+        c.copy(background = night, surface = lerp(night, Color.White, .07f), surfaceVariant = lerp(night, Color.White, .15f), secondaryContainer = lerp(night, Color.White, .15f))
+    }
+    MaterialTheme(tinted, MaterialTheme.shapes, MaterialTheme.typography) { CompositionLocalProvider(LocalContentColor provides tinted.onBackground, content = content) }
+}
 
 @Composable
 fun MalgeumTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {

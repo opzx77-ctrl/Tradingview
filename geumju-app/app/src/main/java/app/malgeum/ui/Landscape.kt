@@ -17,16 +17,27 @@ private const val BASE = .715f
 /** 풍경의 일부만 크게 보기. [zoom]은 전체 풍경 높이가 화면의 몇 배인지, [focusY]는 가운데에 올 높이, [shift]는 나무를 옆으로 옮기는 정도. */
 data class Crop(val zoom: Float, val focusY: Float, val shift: Float = 0f)
 
+/** 아래에 [panel]만큼 판이 덮을 때, 그 위에 남는 높이에 병과 나무가 다 들어오게 한다. 좁으면 나무를 글자 옆으로 비킨다. */
+@Composable
+fun cropAbove(full: Int, panel: Int): Crop? {
+    if (panel == 0) return null
+    val free = (full - panel).toFloat()
+    val zoom = free / .748f / full
+    val narrow = with(androidx.compose.ui.platform.LocalDensity.current) { free.toDp() }.value < 520
+    return Crop(zoom, .5f / zoom, if (narrow) .20f else 0f)
+}
+
 /**
  * 풍경 그림.
  * @param liquid 병에 남은 술의 높이 0..1 (몸속 알코올과 같이 줄어든다)
  * @param dizzy 화면이 겹쳐 보이는 정도 0..1
  * @param birds 풍경에 놀러 온 새. 공부를 하나 마칠 때마다 는다.
+ * @param arriving 마지막 새가 날아와 앉는 정도 0..1
  */
 @Composable
 fun Landscape(
     scene: Scene, modifier: Modifier = Modifier, bottle: BottleLook = BottleLook(),
-    liquid: Float = 0f, dizzy: Float = 0f, birds: Int = 0, moving: Boolean = true, crop: Crop? = null,
+    liquid: Float = 0f, dizzy: Float = 0f, birds: Int = 0, moving: Boolean = true, crop: Crop? = null, arriving: Float = 1f,
 ) {
     val context = LocalContext.current
     val animate = moving && remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f }
@@ -36,17 +47,17 @@ fun Landscape(
         while (true) withFrameNanos { time = 8f + (it - start) / 1e9f }
     }
     Canvas(modifier) {
-        if (crop == null) paint(scene, time, bottle, liquid, dizzy, birds)
+        if (crop == null) paint(scene, time, bottle, liquid, dizzy, birds, arriving)
         else clipRect {
             val tall = size.height * crop.zoom
             val top = size.height / 2 - crop.focusY * tall
             val dx = crop.shift * size.width; val spare = abs(dx)
-            inset(dx - spare, top, -dx - spare, size.height - top - tall) { paint(scene, time, bottle, liquid, dizzy, birds) }
+            inset(dx - spare, top, -dx - spare, size.height - top - tall) { paint(scene, time, bottle, liquid, dizzy, birds, arriving) }
         }
     }
 }
 
-private fun DrawScope.paint(scene: Scene, t: Float, bottle: BottleLook, liquid: Float, dizzy: Float, birds: Int) {
+private fun DrawScope.paint(scene: Scene, t: Float, bottle: BottleLook, liquid: Float, dizzy: Float, birds: Int, arriving: Float) {
     sky(scene, t)
     if (scene.aurora > 0f) aurora(scene.aurora, t)
     orb(scene)
@@ -69,7 +80,7 @@ private fun DrawScope.paint(scene: Scene, t: Float, bottle: BottleLook, liquid: 
     tree(scene, bottle, t)
     val soil = if (scene.growth > .01f) scene.growth.coerceAtMost(.4f) / .4f else 0f
     drawBottle(bottle, size.width * .5f, size.height * BASE, size.height * bottleHeight, liquid, soil)
-    sittingBirds(birds, t)
+    sittingBirds(birds, t, arriving)
     particles(scene, t)
 }
 
@@ -96,16 +107,21 @@ private fun DrawScope.orb(s: Scene) {
     drawCircle(s.orb, r, p)
 }
 
+/** 밑이 평평한 뭉게구름. 위는 희고 아래로 갈수록 하늘에 녹는다. */
 private fun DrawScope.clouds(s: Scene, t: Float) {
-    val color = lerp(s.skyLow, Color.White, .45f)
+    val color = lerp(s.skyLow, Color.White, .62f)
     for (i in 0 until 5) {
-        val w = size.width * (.22f + .2f * rnd(i, 7))
+        val w = size.width * (.20f + .17f * rnd(i, 7))
         val x = wrap(rnd(i, 5) + t * .0022f * (1 + rnd(i, 6))) * (size.width + 2 * w) - w
         val y = size.height * (.33f + .20f * rnd(i, 8))
-        val a = s.clouds * .42f
-        drawOval(color, Offset(x, y), Size(w, w * .12f), alpha = a)
-        drawOval(color, Offset(x + w * .18f, y - w * .07f), Size(w * .5f, w * .16f), alpha = a)
-        drawOval(color, Offset(x + w * .42f, y - w * .035f), Size(w * .38f, w * .12f), alpha = a)
+        val puff = Path()
+        for (k in 0..5) {
+            val f = k / 5f
+            val r = w * (.075f + .075f * sin(PI.toFloat() * (f * .86f + .07f)) * (.75f + .5f * rnd(i * 7 + k, 9)))
+            puff.addOval(Rect(Offset(x + w * (.10f + .80f * f), y - r * .62f), r))
+        }
+        val top = y - w * .22f
+        clipRect(bottom = y) { drawPath(puff, Brush.verticalGradient(0f to color, 1f to color.copy(alpha = .12f), startY = top, endY = y), alpha = s.clouds * .80f) }
     }
 }
 
@@ -185,21 +201,24 @@ private fun DrawScope.meadow(s: Scene, t: Float) {
 private val feathers = listOf(Color(0xFFE2674A), Color(0xFF4C8FD6), Color(0xFFF0B23E), Color(0xFF6FB26B), Color(0xFF9B7BD0), Color(0xFFF5F2EA))
 
 /** 앞의 여덟 마리는 땅에 앉고 나머지는 난다. */
-private fun DrawScope.sittingBirds(count: Int, t: Float) {
+private fun DrawScope.sittingBirds(count: Int, t: Float, arriving: Float) {
     val spots = listOf(.64f to .720f, .35f to .727f, .74f to .734f, .25f to .714f, .87f to .722f, .15f to .729f, .57f to .735f, .43f to .737f)
     for (i in 0 until count.coerceAtMost(8)) {
         val r = size.height * .0088f
         val hop = max(0f, sin(t * 2.2f + i * 2.4f) - .93f) * r * 14f
-        val c = Offset(spots[i].first * size.width, spots[i].second * size.height - r - hop)
+        val away = if (i == count - 1) 1f - arriving else 0f
+        val fly = Offset(size.width * .7f * away, -size.height * (.30f * away + .03f * sin(away * 14f) * away))
+        val c = Offset(spots[i].first * size.width, spots[i].second * size.height - r - hop) + fly
         val face = if (i % 2 == 0) -1f else 1f
         val color = feathers[i % feathers.size]
-        drawOval(Color.Black, Offset(c.x - r * 1.1f, spots[i].second * size.height - r * .2f), Size(r * 2.2f, r * .5f), alpha = .2f)
+        if (away < .02f) drawOval(Color.Black, Offset(c.x - r * 1.1f, spots[i].second * size.height - r * .2f), Size(r * 2.2f, r * .5f), alpha = .2f)
         for (k in listOf(-.3f, .25f)) drawLine(Color(0xFF5A4330), c + Offset(k * r, r * .7f), c + Offset(k * r, r * 1.3f), r * .15f)
         drawPath(Path().apply { moveTo(c.x - face * r * .6f, c.y); lineTo(c.x - face * r * 2.1f, c.y - r * .55f); lineTo(c.x - face * r * 1.9f, c.y + r * .15f); close() }, lerp(color, Color.Black, .25f))
         drawOval(color, Offset(c.x - r * 1.15f, c.y - r * .85f), Size(r * 2.3f, r * 1.75f))
         drawCircle(color, r * .72f, c + Offset(face * r * .8f, -r * .8f))
         drawOval(lerp(color, Color.White, .55f), Offset(c.x + face * r * .35f - r * .55f, c.y - r * .1f), Size(r * 1.1f, r * .9f))
         drawOval(lerp(color, Color.Black, .22f), Offset(c.x - face * r * .45f - r * .7f, c.y - r * .45f), Size(r * 1.4f, r * .8f))
+        if (away > .02f) { val up = sin(away * 60f); drawPath(Path().apply { moveTo(c.x - r * .5f, c.y - r * .2f); lineTo(c.x + r * .4f, c.y - r * .3f); lineTo(c.x - face * r * .5f, c.y - r * 1.9f * up); close() }, lerp(color, Color.Black, .28f)) }
         drawPath(Path().apply { moveTo(c.x + face * r * 1.4f, c.y - r * 1.05f); lineTo(c.x + face * r * 2.0f, c.y - r * .75f); lineTo(c.x + face * r * 1.4f, c.y - r * .6f); close() }, Color(0xFFF2A33A))
         drawCircle(Color(0xFF1A1A1A), r * .13f, c + Offset(face * r * .98f, -r * .92f))
     }
